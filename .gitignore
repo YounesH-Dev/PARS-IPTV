@@ -8,5 +8,6 @@
 /captures
 .externalNativeBuild
 .cxx
-*.keystore
 *.jks
+# Keep persistent PARS IPTV signing keystore tracked for consistent in-app updates
+!app/pars_iptv.keystore
