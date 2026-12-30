@@ -60,7 +60,7 @@ class HlsStreamRecorder(private val context: Context) {
         startedAtMillis = System.currentTimeMillis()
 
         val safeName = channelName
-            .replace(Regex("[^\p{L}\p{N}_-]+"), "_")
+            .replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")
             .trim('_')
             .take(28)
             .ifEmpty { "Channel" }
@@ -253,7 +253,7 @@ class HlsStreamRecorder(private val context: Context) {
 
         for (line in lines) {
             if (line.startsWith("#EXT-X-STREAM-INF")) {
-                val match = Regex("BANDWIDTH=(\d+)").find(line)
+                val match = Regex("BANDWIDTH=(\\d+)").find(line)
                 pendingBandwidth = match?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             } else if (!line.startsWith("#")) {
                 val resolved = resolveUrl(base, line)

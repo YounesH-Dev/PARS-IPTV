@@ -439,7 +439,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun saveBitmapToGallery(bitmap: Bitmap, channelName: String): String? {
         return try {
             val safeName = channelName
-                .replace(Regex("[^\p{L}\p{N}_-]+"), "_")
+                .replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")
                 .trim('_')
                 .take(24)
                 .ifEmpty { "Channel" }
