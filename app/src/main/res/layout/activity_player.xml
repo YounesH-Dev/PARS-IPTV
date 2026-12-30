@@ -5,6 +5,7 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
+    <!-- TextureView surface enables clean, instant zero-overlay screenshots -->
     <androidx.media3.ui.PlayerView
         android:id="@+id/playerView"
         android:layout_width="match_parent"
@@ -12,9 +13,17 @@
         android:keepScreenOn="true"
         app:resize_mode="fit"
         app:show_buffering="never"
-        app:use_controller="true" />
+        app:surface_type="texture_view"
+        app:use_controller="false" />
 
-    <!-- Top Overlay Bar -->
+    <!-- Tap anywhere on video to toggle HUD -->
+    <View
+        android:id="@+id/playerTouchLayer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent" />
+
+    <!-- Top Broadcast Header -->
     <LinearLayout
         android:id="@+id/topOverlayBar"
         android:layout_width="match_parent"
@@ -36,8 +45,8 @@
 
         <ImageView
             android:id="@+id/ivPlayerLogo"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:layout_marginStart="8dp"
             android:background="@drawable/bg_logo_container"
             android:contentDescription="@null"
@@ -72,156 +81,243 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/tvRecordingStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_live_badge"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvLiveBadge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_live_badge"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="3dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="4dp"
             android:text="@string/live_badge"
             android:textColor="@color/text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Live EPG Now/Next Banner (for supported channels) -->
+    <!-- Bottom Disciplined Glass Control Deck -->
     <LinearLayout
-        android:id="@+id/epgBanner"
+        android:id="@+id/bottomControlDeck"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:layout_marginHorizontal="12dp"
-        android:layout_marginBottom="122dp"
-        android:background="@color/overlay_scrim"
+        android:background="@drawable/bg_player_dock"
         android:orientation="vertical"
         android:paddingHorizontal="12dp"
-        android:paddingVertical="8dp"
-        android:visibility="gone">
+        android:paddingVertical="10dp">
 
-        <TextView
-            android:id="@+id/tvEpgNow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/accent_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvEpgNext"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/text_secondary"
-            android:textSize="11sp"
-            android:visibility="gone" />
-    </LinearLayout>
-
-    <!-- Channel Switch, Audio Boost, EPG & Display Controls -->
-    <HorizontalScrollView
-        android:id="@+id/channelNavBar"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="74dp"
-        android:background="@color/overlay_scrim"
-        android:scrollbars="none">
-
+        <!-- EPG Now/Next Strip -->
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:id="@+id/epgBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_epg_pill"
+            android:orientation="vertical"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvEpgNow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/accent_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvEpgNext"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Row 1: Transport Controls (Prev | -10s | Play/Pause | +10s | Next) -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingHorizontal="6dp"
-            android:paddingVertical="4dp">
+            android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPrevChannel"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/ParsIptv.TransportButton"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="3dp"
                 android:text="@string/prev_channel"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp" />
+                app:icon="@drawable/ic_prev" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAudioBoost"
-                style="@style/Widget.Material3.Button.TextButton"
+                android:id="@+id/btnSeekBack"
+                style="@style/ParsIptv.TransportButton"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="@string/audio_boost"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp" />
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="3dp"
+                android:text="-۱۰ث"
+                app:icon="@drawable/ic_replay_10" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnEpg"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="@string/epg_button"
-                android:textColor="@color/accent_primary"
-                android:textSize="12sp"
-                android:visibility="gone" />
+                android:id="@+id/btnPlayPause"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginHorizontal="6dp"
+                android:insetLeft="0dp"
+                android:insetTop="0dp"
+                android:insetRight="0dp"
+                android:insetBottom="0dp"
+                android:padding="0dp"
+                app:backgroundTint="@color/accent_primary"
+                app:cornerRadius="26dp"
+                app:icon="@drawable/ic_pause"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:iconSize="26dp"
+                app:iconTint="@color/bg_dark" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAspectRatio"
-                style="@style/Widget.Material3.Button.TextButton"
+                android:id="@+id/btnSeekForward"
+                style="@style/ParsIptv.TransportButton"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="@string/aspect_fit"
-                android:textColor="@color/accent_primary"
-                android:textSize="12sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnFullscreen"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="@string/fullscreen"
-                android:textColor="@color/accent_primary"
-                android:textSize="12sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnPip"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="@string/pip_mode"
-                android:textColor="@color/accent_primary"
-                android:textSize="12sp" />
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="3dp"
+                android:text="+۱۰ث"
+                app:icon="@drawable/ic_forward_10" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnNextChannel"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/ParsIptv.TransportButton"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="3dp"
                 android:text="@string/next_channel"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp" />
+                app:icon="@drawable/ic_next" />
         </LinearLayout>
-    </HorizontalScrollView>
+
+        <!-- Row 2: Disciplined Button Menu (Quality, Boost, Screenshot, Record, Codec, EPG, Aspect, Rotate, PiP) -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnQuality"
+                    style="@style/ParsIptv.PlayerActionButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/quality_button"
+                    app:icon="@drawable/ic_quality" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAudioBoost"
+                    style="@style/ParsIptv.PlayerActionButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/audio_boost"
+                    app:icon="@drawable/ic_volume_boost" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnScreenshot"
+                    style="@style/ParsIptv.PlayerActionButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/screenshot_button"
+                    app:icon="@drawable/ic_screenshot" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRecord"
+                    style="@style/ParsIptv.PlayerActionButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/record_button"
+                    app:icon="@drawable/ic_record"
+                    app:iconTint="@color/live_red" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCodecInfo"
+                    style="@style/ParsIptv.PlayerActionButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/codec_button"
+                    app:icon="@drawable/ic_codec_info" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnEpg"
+                    style="@style/ParsIptv.PlayerActionButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/epg_button"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_epg" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAspectRatio"
+                    style="@style/ParsIptv.PlayerActionButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/aspect_fit"
+                    app:icon="@drawable/ic_aspect" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnFullscreen"
+                    style="@style/ParsIptv.PlayerActionButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/fullscreen"
+                    app:icon="@drawable/ic_fullscreen" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPip"
+                    style="@style/ParsIptv.PlayerActionButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:text="@string/pip_mode"
+                    app:icon="@drawable/ic_pip" />
+            </LinearLayout>
+        </HorizontalScrollView>
+    </LinearLayout>
 
     <!-- Buffering Spinner -->
     <ProgressBar
         android:id="@+id/progressBuffering"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
         android:layout_gravity="center"
         android:indeterminateTint="@color/accent_primary"
         android:visibility="gone" />

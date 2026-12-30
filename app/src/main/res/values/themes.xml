@@ -14,4 +14,37 @@
         <item name="android:statusBarColor">#000000</item>
         <item name="android:navigationBarColor">#000000</item>
     </style>
+
+    <style name="ParsIptv.PlayerActionButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="backgroundTint">@color/surface_elevated</item>
+        <item name="strokeColor">@color/divider_subtle</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cornerRadius">11dp</item>
+        <item name="iconSize">15dp</item>
+        <item name="iconPadding">5dp</item>
+        <item name="iconTint">@color/accent_primary</item>
+        <item name="iconGravity">textStart</item>
+    </style>
+
+    <style name="ParsIptv.TransportButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingHorizontal">12dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="backgroundTint">@color/surface_elevated</item>
+        <item name="strokeColor">@color/divider_subtle</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="iconSize">18dp</item>
+        <item name="iconPadding">4dp</item>
+        <item name="iconTint">@color/text_primary</item>
+    </style>
 </resources>

@@ -4,19 +4,14 @@ import android.content.Context
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.LoudnessEnhancer
 
-/**
- * Real, clean hardware/DSP audio booster for Android 12+ devices with weak speakers.
- * Uses Android DynamicsProcessing (Input Gain + Speech Clarity Pre-EQ + 3-Band MBC + Brickwall Limiter)
- * to boost loudness without clipping or speaker distortion, with automatic LoudnessEnhancer fallback.
- */
 class AudioBoostManager(context: Context) {
 
     enum class BoostPreset(val level: Int, val label: String, val gainDb: Float, val shortBadge: String) {
         OFF(0, "خاموش (عادی)", 0f, "تقویت صدا"),
-        MILD(1, "ملایم (+۴ dB)", 4f, "تقویت +۴dB"),
-        MEDIUM(2, "متوسط (+۸ dB)", 8f, "تقویت +۸dB"),
-        STRONG(3, "قوی (+۱۲ dB)", 12f, "تقویت +۱۲dB"),
-        MAX(4, "حداکثر تمیز (+۱۵ dB)", 15f, "تقویت +۱۵dB");
+        MILD(1, "ملایم (+۴ dB)", 4f, "+۴ dB"),
+        MEDIUM(2, "متوسط (+۸ dB)", 8f, "+۸ dB"),
+        STRONG(3, "قوی (+۱۲ dB)", 12f, "+۱۲ dB"),
+        MAX(4, "حداکثر تمیز (+۱۵ dB)", 15f, "+۱۵ dB");
 
         companion object {
             fun fromLevel(level: Int): BoostPreset = entries.firstOrNull { it.level == level } ?: OFF
@@ -66,25 +61,23 @@ class AudioBoostManager(context: Context) {
             val config = DynamicsProcessing.Config.Builder(
                 DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
                 2,
-                true,  // Pre-EQ for clean phone speaker response
+                true,
                 5,
-                true,  // 3-band MBC to lift quiet speech cleanly
+                true,
                 3,
                 false,
                 0,
-                true   // Brickwall Limiter to prevent clipping/crackling
+                true
             ).build()
 
             val dp = DynamicsProcessing(0, audioSessionId, config)
 
-            // 5-band Pre-EQ cutoff frequencies: 90Hz, 250Hz, 1200Hz, 3500Hz, 10000Hz
             dp.setPreEqBandAllChannelsTo(0, DynamicsProcessing.EqBand(true, 90f, 0f))
             dp.setPreEqBandAllChannelsTo(1, DynamicsProcessing.EqBand(true, 250f, 0f))
             dp.setPreEqBandAllChannelsTo(2, DynamicsProcessing.EqBand(true, 1200f, 0f))
             dp.setPreEqBandAllChannelsTo(3, DynamicsProcessing.EqBand(true, 3500f, 0f))
             dp.setPreEqBandAllChannelsTo(4, DynamicsProcessing.EqBand(true, 10000f, 0f))
 
-            // 3-band MBC cutoffs: 250Hz (low), 3200Hz (voice), 16000Hz (high)
             dp.setMbcBandAllChannelsTo(
                 0,
                 DynamicsProcessing.MbcBand(true, 250f, 5f, 80f, 2.0f, -18f, 6f, -90f, 1.0f, 0f, 0f)
@@ -98,16 +91,15 @@ class AudioBoostManager(context: Context) {
                 DynamicsProcessing.MbcBand(true, 16000f, 3f, 60f, 2.0f, -18f, 6f, -90f, 1.0f, 0f, 0f)
             )
 
-            // Hard/soft brickwall limiter at -1.0 dB prevents speaker rattle & clipping
             val limiter = DynamicsProcessing.Limiter(
                 true,
                 true,
                 0,
-                1.0f,   // attackTime ms
-                60.0f,  // releaseTime ms
-                10.0f,  // ratio
-                -1.0f,  // threshold dB
-                0.0f    // postGain dB
+                1.0f,
+                60.0f,
+                10.0f,
+                -1.0f,
+                0.0f
             )
             dp.setLimiterAllChannelsTo(limiter)
 
@@ -140,9 +132,6 @@ class AudioBoostManager(context: Context) {
                     dp.enabled = false
                 } else {
                     dp.setInputGainAllChannelsTo(preset.gainDb)
-
-                    // Gently tame sub-bass <90Hz on higher boosts so small phone speakers don't distort,
-                    // and add subtle vocal presence around 1.2kHz–3.5kHz.
                     val subCut = when (preset) {
                         BoostPreset.MILD -> -1.0f
                         BoostPreset.MEDIUM -> -2.0f
@@ -161,7 +150,6 @@ class AudioBoostManager(context: Context) {
                     dp.setPreEqBandAllChannelsTo(2, DynamicsProcessing.EqBand(true, 1200f, voiceLift))
                     dp.setPreEqBandAllChannelsTo(3, DynamicsProcessing.EqBand(true, 3500f, voiceLift))
 
-                    // Compress speech band slightly more at strong/max levels for consistent volume
                     val voiceRatio = if (preset.level >= 3) 3.2f else 2.0f
                     val voicePost = if (preset.level >= 3) 1.5f else 0.5f
                     dp.setMbcBandAllChannelsTo(
@@ -170,11 +158,9 @@ class AudioBoostManager(context: Context) {
                             true, 3200f, 3f, 70f, voiceRatio, -22f, 6f, -90f, 1.0f, 0f, voicePost
                         )
                     )
-
                     dp.enabled = true
                 }
             } catch (_: Throwable) {
-                // Ignore transient HAL state errors
             }
             return
         }
@@ -185,22 +171,13 @@ class AudioBoostManager(context: Context) {
                     le.setTargetGain(0)
                     le.enabled = false
                 } else {
-                    // Cap LoudnessEnhancer fallback to +12 dB (1200 mB) to avoid harsh clipping
                     val gainMb = (preset.gainDb.coerceAtMost(12f) * 100f).toInt()
                     le.setTargetGain(gainMb)
                     le.enabled = true
                 }
             } catch (_: Throwable) {
-                // Ignore transient HAL state errors
             }
         }
-    }
-
-    fun cycleNextPreset(): BoostPreset {
-        val nextLevel = (currentPreset.level + 1) % BoostPreset.entries.size
-        val next = BoostPreset.fromLevel(nextLevel)
-        currentPreset = next
-        return next
     }
 
     private fun releaseEffects() {

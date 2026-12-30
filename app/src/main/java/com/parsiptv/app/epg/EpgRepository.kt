@@ -16,13 +16,6 @@ import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.GZIPInputStream
 
-/**
- * EPG provider dedicated to the 4 requested Persian news channels:
- * - IranInternational.uk (live schedule from iranintl.com/live + XMLTV support)
- * - BBCPersian.uk (XMLTV feed from open-epg.com UK guide + custom XMLTV support)
- * - VOAPersian.us (official schedule page ir.voanews.com/schedule/tv/478 + XMLTV support)
- * - SimayeAzadi.uk (custom XMLTV support when provided; no public live API exists)
- */
 object EpgRepository {
 
     const val ID_IRAN_INTL = "IranInternational.uk"
@@ -76,7 +69,6 @@ object EpgRepository {
             getCached(tvgId)?.let { return@withContext it }
         }
 
-        // 1. If user configured a custom XMLTV URL, try it first for all 4 channels
         val customUrl = getCustomXmltvUrl(context)
         if (customUrl.isNotEmpty()) {
             val fromCustom = fetchFromXmltvUrl(customUrl, setOf(tvgId), "منبع XMLTV دلخواه")[tvgId]
@@ -86,7 +78,6 @@ object EpgRepository {
             }
         }
 
-        // 2. Built-in live source per channel
         val fetched: ChannelEpg? = when (tvgId) {
             ID_IRAN_INTL -> fetchIranInternationalEpg()
             ID_VOA_PERSIAN -> fetchVoaPersianEpg()
@@ -424,11 +415,7 @@ object EpgRepository {
     private fun parseXmltvTime(raw: String?): Long? {
         if (raw.isNullOrBlank()) return null
         val cleaned = raw.trim()
-        val formats = listOf(
-            "yyyyMMddHHmmss Z",
-            "yyyyMMddHHmmssZ",
-            "yyyyMMddHHmmss"
-        )
+        val formats = listOf("yyyyMMddHHmmss Z", "yyyyMMddHHmmssZ", "yyyyMMddHHmmss")
         for (pattern in formats) {
             try {
                 val sdf = SimpleDateFormat(pattern, Locale.US).apply {

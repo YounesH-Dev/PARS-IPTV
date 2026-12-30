@@ -1,17 +1,20 @@
 package com.parsiptv.app
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
+import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
-import com.google.android.material.chip.Chip
+import com.google.android.material.button.MaterialButton
 import com.parsiptv.app.data.M3uParser
 import com.parsiptv.app.databinding.ActivityMainBinding
 import com.parsiptv.app.epg.EpgRepository
@@ -27,9 +30,10 @@ class MainActivity : AppCompatActivity() {
     private var allChannels: List<Channel> = emptyList()
     private var selectedGroup: String = GROUP_ALL
     private var searchQuery: String = ""
+    private val categoryButtons = mutableListOf<Pair<String, MaterialButton>>()
 
     companion object {
-        private const val GROUP_ALL = "همه"
+        private const val GROUP_ALL = "همه شبکه‌ها"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,7 +47,7 @@ class MainActivity : AppCompatActivity() {
 
         allChannels = M3uParser.loadChannels(this)
         setupRecyclerView()
-        setupCategoryChips()
+        setupCategoryButtons()
         setupSearch()
         applyFilter()
         loadInitialEpg()
@@ -89,25 +93,46 @@ class MainActivity : AppCompatActivity() {
         binding.rvChannels.adapter = adapter
     }
 
-    private fun setupCategoryChips() {
+    private fun setupCategoryButtons() {
         val groups = linkedSetOf(GROUP_ALL)
         allChannels.forEach { groups.add(it.group) }
 
-        binding.chipGroupCategories.removeAllViews()
-        groups.forEachIndexed { idx, groupName ->
-            val chip = layoutInflater.inflate(
-                R.layout.item_category_chip,
-                binding.chipGroupCategories,
+        binding.categoryButtonsContainer.removeAllViews()
+        categoryButtons.clear()
+
+        groups.forEach { groupName ->
+            val btn = layoutInflater.inflate(
+                R.layout.item_category_button,
+                binding.categoryButtonsContainer,
                 false
-            ) as Chip
-            chip.id = View.generateViewId()
-            chip.text = groupName
-            chip.isChecked = (idx == 0)
-            chip.setOnClickListener {
+            ) as MaterialButton
+            btn.text = groupName
+            btn.setOnClickListener {
                 selectedGroup = groupName
+                updateCategoryButtonStates()
                 applyFilter()
             }
-            binding.chipGroupCategories.addView(chip)
+            val lp = btn.layoutParams as LinearLayout.LayoutParams
+            lp.marginEnd = dpToPx(8)
+            btn.layoutParams = lp
+            binding.categoryButtonsContainer.addView(btn)
+            categoryButtons.add(groupName to btn)
+        }
+        updateCategoryButtonStates()
+    }
+
+    private fun updateCategoryButtonStates() {
+        val activeBg = ContextCompat.getColor(this, R.color.accent_primary)
+        val activeText = ContextCompat.getColor(this, R.color.bg_dark)
+        val idleBg = ContextCompat.getColor(this, R.color.surface_elevated)
+        val idleText = ContextCompat.getColor(this, R.color.text_primary)
+        val idleStroke = ContextCompat.getColor(this, R.color.divider_subtle)
+
+        categoryButtons.forEach { (groupName, btn) ->
+            val selected = groupName == selectedGroup
+            btn.backgroundTintList = ColorStateList.valueOf(if (selected) activeBg else idleBg)
+            btn.setTextColor(if (selected) activeText else idleText)
+            btn.strokeColor = ColorStateList.valueOf(if (selected) activeBg else idleStroke)
         }
     }
 
@@ -146,4 +171,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun dpToPx(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
 }

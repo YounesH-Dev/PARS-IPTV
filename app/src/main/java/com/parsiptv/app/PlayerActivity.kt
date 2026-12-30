@@ -1,15 +1,24 @@
 package com.parsiptv.app
 
 import android.app.PictureInPictureParams
+import android.content.ContentValues
 import android.content.pm.ActivityInfo
+import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import android.util.Rational
 import android.view.LayoutInflater
+import android.view.TextureView
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -24,6 +33,8 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -34,33 +45,50 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import coil.load
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.textfield.TextInputEditText
 import com.parsiptv.app.audio.AudioBoostManager
 import com.parsiptv.app.data.M3uParser
 import com.parsiptv.app.databinding.ActivityPlayerBinding
 import com.parsiptv.app.epg.ChannelEpg
 import com.parsiptv.app.epg.EpgRepository
+import com.parsiptv.app.media.HlsStreamRecorder
 import com.parsiptv.app.model.Channel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(UnstableApi::class)
 class PlayerActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_CHANNEL_INDEX = "extra_channel_index"
+        private const val SEEK_STEP_MS = 10_000L
+        private const val HUD_AUTO_HIDE_MS = 6_000L
     }
 
     private lateinit var binding: ActivityPlayerBinding
     private lateinit var audioBoostManager: AudioBoostManager
+    private lateinit var streamRecorder: HlsStreamRecorder
+
     private var player: ExoPlayer? = null
     private var channels: List<Channel> = emptyList()
     private var currentIndex: Int = 0
     private var resizeModeIndex: Int = 0
     private var currentChannelEpg: ChannelEpg? = null
     private var epgJob: Job? = null
+    private var isHudVisible: Boolean = true
+    private var manualQualityLabel: String? = null
+
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val autoHideRunnable = Runnable {
+        if (!isInPictureInPictureMode && player?.isPlaying == true) {
+            setHudVisible(false)
+        }
+    }
 
     private val resizeModes = intArrayOf(
         AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -68,7 +96,7 @@ class PlayerActivity : AppCompatActivity() {
         AspectRatioFrameLayout.RESIZE_MODE_FILL
     )
 
-    private val resizeModeLabels = arrayOf("متناسب", "بزرگ‌نمایی", "تمام‌صفحه")
+    private val resizeModeLabels = arrayOf("متناسب", "زوم", "تمام‌صفحه")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +106,7 @@ class PlayerActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         audioBoostManager = AudioBoostManager(this)
+        streamRecorder = HlsStreamRecorder(this)
 
         channels = M3uParser.loadChannels(this)
         if (channels.isEmpty()) {
@@ -105,40 +134,119 @@ class PlayerActivity : AppCompatActivity() {
             )
             insets
         }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.bottomControlDeck) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.updatePadding(
+                left = dpToPx(10),
+                top = dpToPx(10),
+                right = dpToPx(10),
+                bottom = bars.bottom + dpToPx(10)
+            )
+            insets
+        }
     }
 
     private fun setupControls() {
+        binding.playerTouchLayer.setOnClickListener {
+            setHudVisible(!isHudVisible)
+        }
+
         binding.btnBack.setOnClickListener { finish() }
 
+        // Transport controls: Prev, -10s, Play/Pause, +10s, Next
         binding.btnPrevChannel.setOnClickListener {
+            resetHudAutoHide()
             val prev = if (currentIndex > 0) currentIndex - 1 else channels.lastIndex
             playChannelAt(prev)
         }
 
         binding.btnNextChannel.setOnClickListener {
+            resetHudAutoHide()
             val next = if (currentIndex < channels.lastIndex) currentIndex + 1 else 0
             playChannelAt(next)
         }
 
-        binding.btnRetry.setOnClickListener {
-            playChannelAt(currentIndex)
+        binding.btnPlayPause.setOnClickListener {
+            resetHudAutoHide()
+            val exo = player ?: return@setOnClickListener
+            if (exo.isPlaying) {
+                exo.pause()
+            } else {
+                if (exo.playbackState == Player.STATE_ENDED || exo.playbackState == Player.STATE_IDLE) {
+                    exo.prepare()
+                }
+                exo.play()
+            }
+            updatePlayPauseIcon()
+        }
+
+        binding.btnSeekBack.setOnClickListener {
+            resetHudAutoHide()
+            val exo = player ?: return@setOnClickListener
+            val target = (exo.currentPosition - SEEK_STEP_MS).coerceAtLeast(0L)
+            exo.seekTo(target)
+            showQuickToast("۱۰ ثانیه به عقب")
+        }
+
+        binding.btnSeekForward.setOnClickListener {
+            resetHudAutoHide()
+            val exo = player ?: return@setOnClickListener
+            val duration = exo.duration
+            val target = if (duration != C.TIME_UNSET && duration > 0) {
+                (exo.currentPosition + SEEK_STEP_MS).coerceAtMost(duration)
+            } else {
+                exo.currentPosition + SEEK_STEP_MS
+            }
+            exo.seekTo(target)
+            showQuickToast("۱۰ ثانیه به جلو")
+        }
+
+        binding.tvLiveBadge.setOnClickListener {
+            resetHudAutoHide()
+            player?.seekToDefaultPosition()
+            showQuickToast("بازگشت به پخش زنده")
+        }
+
+        // Action menu buttons
+        binding.btnQuality.setOnClickListener {
+            resetHudAutoHide()
+            showQualitySheet()
         }
 
         binding.btnAudioBoost.setOnClickListener {
+            resetHudAutoHide()
             showAudioBoostSheet()
         }
 
+        binding.btnScreenshot.setOnClickListener {
+            resetHudAutoHide()
+            captureScreenshot()
+        }
+
+        binding.btnRecord.setOnClickListener {
+            resetHudAutoHide()
+            toggleRecording()
+        }
+
+        binding.btnCodecInfo.setOnClickListener {
+            resetHudAutoHide()
+            showCodecInfoSheet()
+        }
+
         binding.btnEpg.setOnClickListener {
+            resetHudAutoHide()
             showEpgSheet()
         }
 
         binding.btnAspectRatio.setOnClickListener {
+            resetHudAutoHide()
             resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size
             binding.playerView.resizeMode = resizeModes[resizeModeIndex]
             binding.btnAspectRatio.text = resizeModeLabels[resizeModeIndex]
         }
 
         binding.btnFullscreen.setOnClickListener {
+            resetHudAutoHide()
             val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             requestedOrientation = if (isLandscape) {
                 ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -151,15 +259,29 @@ class PlayerActivity : AppCompatActivity() {
             enterPipMode()
         }
 
-        binding.playerView.setControllerVisibilityListener(
-            androidx.media3.ui.PlayerView.ControllerVisibilityListener { visibility ->
-                if (!isInPictureInPictureMode) {
-                    binding.topOverlayBar.visibility = visibility
-                    binding.channelNavBar.visibility = visibility
-                    updateEpgBannerVisibility(visibility)
-                }
-            }
-        )
+        binding.btnRetry.setOnClickListener {
+            playChannelAt(currentIndex)
+        }
+    }
+
+    private fun setHudVisible(visible: Boolean) {
+        if (isInPictureInPictureMode) return
+        isHudVisible = visible
+        val state = if (visible) View.VISIBLE else View.GONE
+        binding.topOverlayBar.visibility = state
+        binding.bottomControlDeck.visibility = state
+        if (visible) {
+            resetHudAutoHide()
+        } else {
+            uiHandler.removeCallbacks(autoHideRunnable)
+        }
+    }
+
+    private fun resetHudAutoHide() {
+        uiHandler.removeCallbacks(autoHideRunnable)
+        if (isHudVisible) {
+            uiHandler.postDelayed(autoHideRunnable, HUD_AUTO_HIDE_MS)
+        }
     }
 
     private fun initPlayer() {
@@ -189,6 +311,15 @@ class PlayerActivity : AppCompatActivity() {
                         }
                     }
 
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        updatePlayPauseIcon()
+                        if (isPlaying) resetHudAutoHide()
+                    }
+
+                    override fun onTracksChanged(tracks: Tracks) {
+                        updateQualityButtonLabel()
+                    }
+
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         when (playbackState) {
                             Player.STATE_BUFFERING -> {
@@ -198,6 +329,7 @@ class PlayerActivity : AppCompatActivity() {
                             Player.STATE_READY -> {
                                 binding.progressBuffering.visibility = View.GONE
                                 binding.errorContainer.visibility = View.GONE
+                                updateQualityButtonLabel()
                                 if (exo.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
                                     audioBoostManager.attachToAudioSession(exo.audioSessionId)
                                 }
@@ -207,6 +339,7 @@ class PlayerActivity : AppCompatActivity() {
                             }
                             Player.STATE_IDLE -> Unit
                         }
+                        updatePlayPauseIcon()
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
@@ -219,9 +352,31 @@ class PlayerActivity : AppCompatActivity() {
             }
     }
 
+    private fun updatePlayPauseIcon() {
+        val isPlaying = player?.isPlaying == true
+        binding.btnPlayPause.setIconResource(
+            if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+        )
+    }
+
+    private fun updateQualityButtonLabel() {
+        val manual = manualQualityLabel
+        if (manual != null) {
+            binding.btnQuality.text = manual
+            return
+        }
+        val height = player?.videoFormat?.height ?: 0
+        binding.btnQuality.text = if (height > 0) "خودکار (${height}p)" else "کیفیت"
+    }
+
     private fun playChannelAt(index: Int) {
+        if (streamRecorder.isRecording) {
+            streamRecorder.stop()
+        }
+
         currentIndex = index.coerceIn(0, channels.lastIndex)
         val channel = channels[currentIndex]
+        manualQualityLabel = null
 
         binding.tvPlayerChannelName.text = channel.name
         binding.tvPlayerChannelGroup.text = channel.group
@@ -231,6 +386,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         binding.errorContainer.visibility = View.GONE
         binding.progressBuffering.visibility = View.VISIBLE
+        binding.btnQuality.text = "کیفیت"
 
         loadEpgForCurrentChannel(channel, forceRefresh = false)
 
@@ -245,13 +401,343 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         player?.apply {
+            trackSelectionParameters = trackSelectionParameters
+                .buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                .build()
             stop()
             setMediaSource(mediaSource)
             prepare()
             playWhenReady = true
         }
+        setHudVisible(true)
     }
 
+    // --- Screenshot from live video surface (TextureView) ---
+    private fun captureScreenshot() {
+        val textureView = binding.playerView.videoSurfaceView as? TextureView
+        val bitmap = textureView?.bitmap
+        if (bitmap == null) {
+            showQuickToast("فریم ویدیو هنوز آماده نیست")
+            return
+        }
+
+        val channelName = channels[currentIndex].name
+        lifecycleScope.launch(Dispatchers.IO) {
+            val savedName = saveBitmapToGallery(bitmap, channelName)
+            bitmap.recycle()
+            withContext(Dispatchers.Main) {
+                if (savedName != null) {
+                    showQuickToast("اسکرین‌شات در گالری (Pictures/PARS-IPTV) ذخیره شد")
+                } else {
+                    showQuickToast("خطا در ذخیره اسکرین‌شات")
+                }
+            }
+        }
+    }
+
+    private fun saveBitmapToGallery(bitmap: Bitmap, channelName: String): String? {
+        return try {
+            val safeName = channelName
+                .replace(Regex("[^\p{L}\p{N}_-]+"), "_")
+                .trim('_')
+                .take(24)
+                .ifEmpty { "Channel" }
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val fileName = "PARS_IPTV_${safeName}_$stamp.png"
+
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/PARS-IPTV")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+
+            val resolver = contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+            resolver.openOutputStream(uri)?.use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+            resolver.update(uri, done, null, null)
+            fileName
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    // --- Live Video Recording ---
+    private fun toggleRecording() {
+        if (streamRecorder.isRecording) {
+            streamRecorder.stop()
+            updateRecordButtonUi(false)
+            return
+        }
+
+        val channel = channels[currentIndex]
+        updateRecordButtonUi(true)
+        binding.tvRecordingStatus.visibility = View.VISIBLE
+        binding.tvRecordingStatus.text = "● ضبط ۰۰:۰۰"
+
+        streamRecorder.start(
+            scope = lifecycleScope,
+            streamUrl = channel.streamUrl,
+            channelName = channel.name,
+            onProgress = { elapsedSec, bytes ->
+                val min = elapsedSec / 60
+                val sec = elapsedSec % 60
+                val mb = bytes / (1024.0 * 1024.0)
+                val timeStr = String.format(Locale.US, "%02d:%02d", min, sec)
+                val sizeStr = String.format(Locale.US, "%.1f MB", mb)
+                binding.tvRecordingStatus.text = "● ضبط ${toPersianDigits(timeStr)} ($sizeStr)"
+            },
+            onStopped = { result ->
+                updateRecordButtonUi(false)
+                binding.tvRecordingStatus.visibility = View.GONE
+                if (result.success) {
+                    showQuickToast("ویدیو در Movies/PARS-IPTV ذخیره شد (${result.displayName})")
+                } else {
+                    showQuickToast(result.errorMessage ?: "ضبط انجام نشد")
+                }
+            }
+        )
+    }
+
+    private fun updateRecordButtonUi(recording: Boolean) {
+        binding.btnRecord.text = if (recording) "توقف ضبط" else "ضبط"
+        binding.btnRecord.setIconResource(if (recording) R.drawable.ic_stop_record else R.drawable.ic_record)
+        val tint = ContextCompat.getColor(this, if (recording) R.color.live_red else R.color.text_primary)
+        binding.btnRecord.setTextColor(tint)
+        binding.btnRecord.iconTint = ColorStateList.valueOf(tint)
+    }
+
+    // --- Manual Video Quality Selector ---
+    private fun showQualitySheet() {
+        val exo = player ?: return
+        val dialog = BottomSheetDialog(this)
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_button_menu, null)
+        view.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        dialog.setContentView(view)
+
+        val tvTitle = view.findViewById<TextView>(R.id.tvMenuTitle)
+        val tvSubtitle = view.findViewById<TextView>(R.id.tvMenuSubtitle)
+        val container = view.findViewById<LinearLayout>(R.id.menuButtonsContainer)
+
+        tvTitle.text = "انتخاب دستی کیفیت پخش"
+        tvSubtitle.text = "کیفیت موردنظر را از استریم این شبکه انتخاب کنید"
+
+        data class VideoOption(
+            val label: String,
+            val shortLabel: String,
+            val height: Int,
+            val bitrate: Int,
+            val group: Tracks.Group,
+            val trackIndex: Int,
+            val isSelected: Boolean
+        )
+
+        val options = mutableListOf<VideoOption>()
+        for (group in exo.currentTracks.groups) {
+            if (group.type != C.TRACK_TYPE_VIDEO) continue
+            for (i in 0 until group.length) {
+                if (!group.isTrackSupported(i)) continue
+                val fmt = group.getTrackFormat(i)
+                val h = fmt.height
+                val w = fmt.width
+                val br = fmt.bitrate
+                val brText = if (br > 0) {
+                    if (br >= 1_000_000) String.format(Locale.US, " — %.1f Mbps", br / 1_000_000.0)
+                    else " — ${br / 1000} Kbps"
+                } else ""
+                val resText = if (h > 0) "${h}p" else if (w > 0) "${w}px" else "کیفیت ${i + 1}"
+                val hdTag = when {
+                    h >= 1080 -> " (Full HD)"
+                    h >= 720 -> " (HD)"
+                    else -> ""
+                }
+                options.add(
+                    VideoOption(
+                        label = "$resText$hdTag$brText",
+                        shortLabel = resText,
+                        height = h,
+                        bitrate = br,
+                        group = group,
+                        trackIndex = i,
+                        isSelected = group.isTrackSelected(i)
+                    )
+                )
+            }
+        }
+
+        val sorted = options.sortedWith(compareByDescending<VideoOption> { it.height }.thenByDescending { it.bitrate })
+
+        // Auto button
+        addMenuActionButton(
+            container = container,
+            text = "خودکار (تنظیم هوشمند بر اساس سرعت اینترنت)",
+            isSelected = manualQualityLabel == null
+        ) {
+            manualQualityLabel = null
+            exo.trackSelectionParameters = exo.trackSelectionParameters
+                .buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                .build()
+            updateQualityButtonLabel()
+            dialog.dismiss()
+        }
+
+        if (sorted.isEmpty()) {
+            tvSubtitle.text = "در حال دریافت اطلاعات کیفیت شبکه..."
+        } else {
+            if (sorted.size == 1) {
+                tvSubtitle.text = "این شبکه فقط با یک کیفیت پخش می‌شود"
+            }
+            sorted.forEach { opt ->
+                addMenuActionButton(
+                    container = container,
+                    text = opt.label,
+                    isSelected = (manualQualityLabel != null && opt.isSelected)
+                ) {
+                    manualQualityLabel = opt.shortLabel
+                    exo.trackSelectionParameters = exo.trackSelectionParameters
+                        .buildUpon()
+                        .setOverrideForType(TrackSelectionOverride(opt.group.mediaTrackGroup, opt.trackIndex))
+                        .build()
+                    updateQualityButtonLabel()
+                    dialog.dismiss()
+                }
+            }
+        }
+
+        dialog.show()
+    }
+
+    // --- Codec & Technical Stream Info Sheet ---
+    private fun showCodecInfoSheet() {
+        val exo = player ?: return
+        val channel = channels[currentIndex]
+        val vFmt = exo.videoFormat
+        val aFmt = exo.audioFormat
+
+        val dialog = BottomSheetDialog(this)
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_codec_info, null)
+        view.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        dialog.setContentView(view)
+
+        val tvTitle = view.findViewById<TextView>(R.id.tvCodecTitle)
+        val rowsContainer = view.findViewById<LinearLayout>(R.id.codecRowsContainer)
+        val btnClose = view.findViewById<MaterialButton>(R.id.btnCloseCodec)
+
+        tvTitle.text = "اطلاعات فنی و کدک — ${channel.name}"
+
+        val resolution = if (vFmt != null && vFmt.width > 0 && vFmt.height > 0) {
+            "${vFmt.width} × ${vFmt.height}"
+        } else "نامشخص"
+
+        val videoCodec = buildString {
+            append(vFmt?.sampleMimeType ?: "نامشخص")
+            if (!vFmt?.codecs.isNullOrBlank()) append(" (${vFmt?.codecs})")
+        }
+
+        val fps = if (vFmt != null && vFmt.frameRate > 0f) {
+            String.format(Locale.US, "%.2f fps", vFmt.frameRate)
+        } else "نامشخص"
+
+        val vBitrate = if (vFmt != null && vFmt.bitrate > 0) {
+            if (vFmt.bitrate >= 1_000_000) String.format(Locale.US, "%.2f Mbps", vFmt.bitrate / 1_000_000.0)
+            else "${vFmt.bitrate / 1000} Kbps"
+        } else "متغیر (HLS)"
+
+        val audioCodec = buildString {
+            append(aFmt?.sampleMimeType ?: "نامشخص")
+            if (!aFmt?.codecs.isNullOrBlank()) append(" (${aFmt?.codecs})")
+        }
+
+        val audioSpec = if (aFmt != null && aFmt.sampleRate > 0) {
+            val ch = when (aFmt.channelCount) {
+                1 -> "مونو (۱ کانال)"
+                2 -> "استریو (۲ کانال)"
+                else -> "${aFmt.channelCount} کانال"
+            }
+            "$ch • ${aFmt.sampleRate} Hz"
+        } else "نامشخص"
+
+        val aBitrate = if (aFmt != null && aFmt.bitrate > 0) "${aFmt.bitrate / 1000} Kbps" else "نامشخص"
+
+        val rows = listOf(
+            "رزولوشن تصویر" to resolution,
+            "کدک ویدیو" to videoCodec,
+            "نرخ فریم (FPS)" to fps,
+            "بیت‌ریت ویدیو" to vBitrate,
+            "کدک صدا" to audioCodec,
+            "مشخصات صدا" to audioSpec,
+            "بیت‌ریت صدا" to aBitrate,
+            "تقویت‌کننده صدا" to "${audioBoostManager.currentPreset.label} — ${audioBoostManager.activeEngineName}",
+            "پروتکل پخش" to if (channel.streamUrl.contains(".m3u8", true)) "HLS (M3U8)" else "Direct Stream"
+        )
+
+        rows.forEach { (label, value) ->
+            val row = layoutInflater.inflate(R.layout.item_codec_row, rowsContainer, false)
+            row.findViewById<TextView>(R.id.tvCodecLabel).text = label
+            row.findViewById<TextView>(R.id.tvCodecValue).text = value
+            rowsContainer.addView(row)
+        }
+
+        btnClose.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    // --- Clean Audio Boost Button Menu ---
+    private fun showAudioBoostSheet() {
+        val dialog = BottomSheetDialog(this)
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_button_menu, null)
+        view.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        dialog.setContentView(view)
+
+        val tvTitle = view.findViewById<TextView>(R.id.tvMenuTitle)
+        val tvSubtitle = view.findViewById<TextView>(R.id.tvMenuSubtitle)
+        val container = view.findViewById<LinearLayout>(R.id.menuButtonsContainer)
+
+        tvTitle.text = "تقویت واقعی و تمیز صدا"
+        tvSubtitle.text = "موتور فعال: ${audioBoostManager.activeEngineName}"
+
+        AudioBoostManager.BoostPreset.entries.forEach { preset ->
+            addMenuActionButton(
+                container = container,
+                text = preset.label,
+                isSelected = (audioBoostManager.currentPreset == preset)
+            ) {
+                audioBoostManager.currentPreset = preset
+                updateBoostButtonUi()
+                dialog.dismiss()
+            }
+        }
+
+        dialog.show()
+    }
+
+    private fun addMenuActionButton(
+        container: LinearLayout,
+        text: String,
+        isSelected: Boolean,
+        onClick: () -> Unit
+    ) {
+        val btn = layoutInflater.inflate(R.layout.item_menu_option_button, container, false) as MaterialButton
+        btn.text = text
+        val activeBg = ContextCompat.getColor(this, R.color.accent_primary)
+        val activeText = ContextCompat.getColor(this, R.color.bg_dark)
+        val idleBg = ContextCompat.getColor(this, R.color.surface_elevated)
+        val idleText = ContextCompat.getColor(this, R.color.text_primary)
+        val stroke = ContextCompat.getColor(this, if (isSelected) R.color.accent_primary else R.color.divider_subtle)
+
+        btn.backgroundTintList = ColorStateList.valueOf(if (isSelected) activeBg else idleBg)
+        btn.setTextColor(if (isSelected) activeText else idleText)
+        btn.strokeColor = ColorStateList.valueOf(stroke)
+        btn.setOnClickListener { onClick() }
+        container.addView(btn)
+    }
+
+    // --- EPG ---
     private fun loadEpgForCurrentChannel(channel: Channel, forceRefresh: Boolean) {
         epgJob?.cancel()
         currentChannelEpg = null
@@ -294,55 +780,18 @@ class PlayerActivity : AppCompatActivity() {
         } else {
             binding.tvEpgNext.visibility = View.GONE
         }
-
-        updateEpgBannerVisibility(binding.topOverlayBar.visibility)
-    }
-
-    private fun updateEpgBannerVisibility(controllerVisibility: Int) {
-        val hasContent = currentChannelEpg?.let { it.currentProgram() != null || it.nextProgram() != null } == true
-        binding.epgBanner.visibility =
-            if (!isInPictureInPictureMode && hasContent && controllerVisibility == View.VISIBLE) {
-                View.VISIBLE
-            } else {
-                View.GONE
-            }
+        binding.epgBanner.visibility = View.VISIBLE
     }
 
     private fun updateBoostButtonUi() {
         val preset = audioBoostManager.currentPreset
         binding.btnAudioBoost.text = preset.shortBadge
-        val colorRes = if (preset == AudioBoostManager.BoostPreset.OFF) {
-            R.color.text_primary
-        } else {
-            R.color.boost_active
-        }
-        binding.btnAudioBoost.setTextColor(ContextCompat.getColor(this, colorRes))
-    }
-
-    private fun showAudioBoostSheet() {
-        val dialog = BottomSheetDialog(this)
-        val view = LayoutInflater.from(this).inflate(R.layout.dialog_audio_boost, null)
-        view.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        dialog.setContentView(view)
-
-        val tvEngine = view.findViewById<TextView>(R.id.tvBoostEngine)
-        val chipGroup = view.findViewById<ChipGroup>(R.id.chipGroupBoost)
-
-        tvEngine.text = "موتور پردازش صدا: ${audioBoostManager.activeEngineName}"
-
-        AudioBoostManager.BoostPreset.entries.forEach { preset ->
-            val chip = layoutInflater.inflate(R.layout.item_category_chip, chipGroup, false) as Chip
-            chip.id = View.generateViewId()
-            chip.text = preset.label
-            chip.isChecked = (audioBoostManager.currentPreset == preset)
-            chip.setOnClickListener {
-                audioBoostManager.currentPreset = preset
-                updateBoostButtonUi()
-            }
-            chipGroup.addView(chip)
-        }
-
-        dialog.show()
+        val color = ContextCompat.getColor(
+            this,
+            if (preset == AudioBoostManager.BoostPreset.OFF) R.color.text_primary else R.color.boost_active
+        )
+        binding.btnAudioBoost.setTextColor(color)
+        binding.btnAudioBoost.iconTint = ColorStateList.valueOf(color)
     }
 
     private fun showEpgSheet() {
@@ -375,14 +824,11 @@ class PlayerActivity : AppCompatActivity() {
                 programs.forEach { prog ->
                     val row = LayoutInflater.from(this)
                         .inflate(R.layout.item_epg_program, listContainer, false)
-                    val tvTime = row.findViewById<TextView>(R.id.tvEpgItemTime)
-                    val tvName = row.findViewById<TextView>(R.id.tvEpgItemTitle)
-                    val tvNowTag = row.findViewById<TextView>(R.id.tvEpgItemNowTag)
-
-                    tvTime.text = prog.formattedTimeRange()
-                    tvName.text = prog.title
+                    row.findViewById<TextView>(R.id.tvEpgItemTime).text = prog.formattedTimeRange()
+                    row.findViewById<TextView>(R.id.tvEpgItemTitle).text = prog.title
                     val isCurrent = prog.isNow(nowMs)
-                    tvNowTag.visibility = if (isCurrent) View.VISIBLE else View.GONE
+                    row.findViewById<TextView>(R.id.tvEpgItemNowTag).visibility =
+                        if (isCurrent) View.VISIBLE else View.GONE
                     row.setBackgroundColor(
                         ContextCompat.getColor(
                             this,
@@ -443,14 +889,9 @@ class PlayerActivity : AppCompatActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (isInPictureInPictureMode) {
             binding.topOverlayBar.visibility = View.GONE
-            binding.channelNavBar.visibility = View.GONE
-            binding.epgBanner.visibility = View.GONE
-            binding.playerView.useController = false
+            binding.bottomControlDeck.visibility = View.GONE
         } else {
-            binding.playerView.useController = true
-            binding.topOverlayBar.visibility = View.VISIBLE
-            binding.channelNavBar.visibility = View.VISIBLE
-            updateEpgBannerVisibility(View.VISIBLE)
+            setHudVisible(true)
         }
     }
 
@@ -479,14 +920,29 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        uiHandler.removeCallbacks(autoHideRunnable)
         epgJob?.cancel()
+        if (streamRecorder.isRecording) {
+            streamRecorder.stop()
+        }
         audioBoostManager.release()
         binding.playerView.player = null
         player?.release()
         player = null
     }
 
-    private fun dpToPx(dp: Int): Int {
-        return (dp * resources.displayMetrics.density).toInt()
+    private fun showQuickToast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
+
+    private fun toPersianDigits(input: String): String {
+        val digits = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
+        return buildString(input.length) {
+            for (ch in input) {
+                if (ch in '0'..'9') append(digits[ch - '0']) else append(ch)
+            }
+        }
+    }
+
+    private fun dpToPx(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
 }

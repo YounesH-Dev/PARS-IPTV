@@ -8,7 +8,7 @@
     android:focusable="true"
     app:cardBackgroundColor="@color/surface_card"
     app:cardCornerRadius="16dp"
-    app:cardElevation="2dp"
+    app:cardElevation="3dp"
     app:strokeColor="@color/divider_subtle"
     app:strokeWidth="1dp">
 
@@ -17,7 +17,7 @@
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:padding="11dp">
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -40,7 +40,7 @@
                 android:background="@drawable/bg_channel_number"
                 android:paddingHorizontal="7dp"
                 android:paddingVertical="2dp"
-                android:textColor="@color/text_primary"
+                android:textColor="@color/accent_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </FrameLayout>
@@ -49,7 +49,7 @@
             android:id="@+id/tvChannelName"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="9dp"
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="2"
@@ -62,7 +62,7 @@
             android:id="@+id/tvChannelGroup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="1"
@@ -78,7 +78,7 @@
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="1"
-            android:paddingHorizontal="6dp"
+            android:paddingHorizontal="7dp"
             android:paddingVertical="3dp"
             android:textColor="@color/accent_primary"
             android:textSize="10sp"

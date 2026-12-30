@@ -50,7 +50,7 @@ class ChannelAdapter(
             val nowProgram = epg?.currentProgram()
             if (nowProgram != null) {
                 binding.tvChannelEpgNow.visibility = View.VISIBLE
-                binding.tvChannelEpgNow.text = "اکنون: ${nowProgram.title}"
+                binding.tvChannelEpgNow.text = "● ${nowProgram.title}"
             } else {
                 binding.tvChannelEpgNow.visibility = View.GONE
             }
