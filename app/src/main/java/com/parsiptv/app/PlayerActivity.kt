@@ -67,6 +67,7 @@ class PlayerActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_CHANNEL_INDEX = "extra_channel_index"
+        const val EXTRA_SECTION = "extra_section"
         const val EXTRA_IS_RADIO = "extra_is_radio"
         const val EXTRA_CHANNEL_NUMBER = "extra_channel_number"
         private const val SEEK_STEP_MS = 10_000L

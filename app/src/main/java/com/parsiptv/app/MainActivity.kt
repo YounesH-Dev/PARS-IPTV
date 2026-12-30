@@ -415,4 +415,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dpToPx(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
+
+    companion object {
+        const val EXTRA_DEEP_LINK = "extra_deep_link"
+    }
 }
