@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import coil.dispose
 import coil.load
 import com.parsiptv.app.databinding.ItemChannelBinding
 import com.parsiptv.app.epg.ChannelEpg
@@ -36,10 +37,21 @@ class ChannelAdapter(
         holder.bind(channel, if (channel.isRadio) null else epgMap[channel.tvgId])
     }
 
+    override fun onViewRecycled(holder: ChannelViewHolder) {
+        super.onViewRecycled(holder)
+        holder.clearLogo()
+    }
+
     class ChannelViewHolder(
         private val binding: ItemChannelBinding,
         private val onChannelClick: (Channel) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        fun clearLogo() {
+            binding.ivChannelLogo.dispose()
+            binding.ivChannelLogo.tag = null
+            binding.ivChannelLogo.setImageDrawable(null)
+        }
 
         fun bind(channel: Channel, epg: ChannelEpg?) {
             binding.tvChannelName.text = channel.name
@@ -54,14 +66,38 @@ class ChannelAdapter(
                 binding.tvChannelEpgNow.visibility = View.GONE
             }
 
+            // Cancel any in-flight Coil load from a recycled ViewHolder before binding this channel
+            binding.ivChannelLogo.dispose()
+            val logoKey = "${channel.mediaSection}|${channel.number}|${channel.name}|${channel.logoUrl}"
+            binding.ivChannelLogo.tag = logoKey
+
             val badge = LogoBadgeGenerator.getDrawable(binding.root.context, channel)
-            if (channel.logoUrl.isBlank()) {
-                binding.ivChannelLogo.setImageDrawable(badge)
-            } else {
-                binding.ivChannelLogo.load(channel.logoUrl) {
+            binding.ivChannelLogo.setImageDrawable(badge)
+
+            val url = channel.logoUrl.trim()
+            if (url.isNotEmpty()) {
+                binding.ivChannelLogo.load(url) {
+                    crossfade(false)
                     placeholder(badge)
                     error(badge)
                     fallback(badge)
+                    target(
+                        onStart = { placeholderDrawable ->
+                            if (binding.ivChannelLogo.tag == logoKey) {
+                                binding.ivChannelLogo.setImageDrawable(placeholderDrawable ?: badge)
+                            }
+                        },
+                        onSuccess = { result ->
+                            if (binding.ivChannelLogo.tag == logoKey) {
+                                binding.ivChannelLogo.setImageDrawable(result)
+                            }
+                        },
+                        onError = { errorDrawable ->
+                            if (binding.ivChannelLogo.tag == logoKey) {
+                                binding.ivChannelLogo.setImageDrawable(errorDrawable ?: badge)
+                            }
+                        }
+                    )
                 }
             }
 
@@ -82,7 +118,7 @@ class ChannelAdapter(
 
     private object DiffCallback : DiffUtil.ItemCallback<Channel>() {
         override fun areItemsTheSame(oldItem: Channel, newItem: Channel): Boolean {
-            return oldItem.isRadio == newItem.isRadio &&
+            return oldItem.mediaSection == newItem.mediaSection &&
                 oldItem.number == newItem.number &&
                 oldItem.streamUrl == newItem.streamUrl
         }

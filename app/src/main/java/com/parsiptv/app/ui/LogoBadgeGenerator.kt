@@ -22,7 +22,7 @@ object LogoBadgeGenerator {
     private val digitRegex = Regex("[1-9]")
 
     fun getDrawable(context: Context, channel: Channel): Drawable {
-        val key = "${channel.isRadio}|${channel.group}|${channel.name}"
+        val key = "${channel.mediaSection}|${channel.group}|${channel.name}"
         val bmp = cache.get(key) ?: createBitmap(channel.name, channel.group, channel.isRadio).also {
             cache.put(key, it)
         }

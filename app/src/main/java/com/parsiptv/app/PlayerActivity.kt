@@ -49,6 +49,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
+import coil.dispose
 import coil.load
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
@@ -503,10 +504,11 @@ class PlayerActivity : AppCompatActivity() {
         binding.tvPlayerChannelName.text = channel.name
         binding.tvPlayerChannelGroup.text = channel.group
         val badge = LogoBadgeGenerator.getDrawable(this, channel)
-        if (channel.logoUrl.isBlank()) {
-            binding.ivPlayerLogo.setImageDrawable(badge)
-        } else {
-            binding.ivPlayerLogo.load(channel.logoUrl) {
+        binding.ivPlayerLogo.dispose()
+        binding.ivPlayerLogo.setImageDrawable(badge)
+        if (channel.logoUrl.isNotBlank()) {
+            binding.ivPlayerLogo.load(channel.logoUrl.trim()) {
+                crossfade(false)
                 placeholder(badge)
                 error(badge)
                 fallback(badge)
@@ -518,10 +520,11 @@ class PlayerActivity : AppCompatActivity() {
             binding.tvRadioStageName.text = channel.name
             binding.tvRadioStageGroup.text = channel.group
             binding.tvRadioLivePill.text = "📻 پخش زنده رادیو"
-            if (channel.logoUrl.isBlank()) {
-                binding.ivRadioStageLogo.setImageDrawable(badge)
-            } else {
-                binding.ivRadioStageLogo.load(channel.logoUrl) {
+            binding.ivRadioStageLogo.dispose()
+            binding.ivRadioStageLogo.setImageDrawable(badge)
+            if (channel.logoUrl.isNotBlank()) {
+                binding.ivRadioStageLogo.load(channel.logoUrl.trim()) {
+                    crossfade(false)
                     placeholder(badge)
                     error(badge)
                     fallback(badge)
