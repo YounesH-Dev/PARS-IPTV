@@ -529,19 +529,25 @@ class PlayerActivity : AppCompatActivity() {
             scope = lifecycleScope,
             streamUrl = channel.streamUrl,
             channelName = channel.name,
+            isRadio = channel.isRadio,
             onProgress = { elapsedSec, bytes ->
                 val min = elapsedSec / 60
                 val sec = elapsedSec % 60
                 val mb = bytes / (1024.0 * 1024.0)
                 val timeStr = String.format(Locale.US, "%02d:%02d", min, sec)
                 val sizeStr = String.format(Locale.US, "%.1f MB", mb)
-                binding.tvRecordingStatus.text = "● ضبط ${toPersianDigits(timeStr)} ($sizeStr)"
+                val prefix = if (channel.isRadio) "● ضبط MP3 " else "● ضبط "
+                binding.tvRecordingStatus.text = "$prefix${toPersianDigits(timeStr)} ($sizeStr)"
             },
             onStopped = { result ->
                 updateRecordButtonUi(false)
                 binding.tvRecordingStatus.visibility = View.GONE
                 if (result.success) {
-                    showQuickToast("ویدیو در Movies/PARS-IPTV ذخیره شد (${result.displayName})")
+                    if (result.isRadio) {
+                        showQuickToast("فایل MP3 رادیو در Music/PARS-IPTV ذخیره شد (${result.displayName})")
+                    } else {
+                        showQuickToast("ویدیو در Movies/PARS-IPTV ذخیره شد (${result.displayName})")
+                    }
                 } else {
                     showQuickToast(result.errorMessage ?: "ضبط انجام نشد")
                 }
@@ -550,7 +556,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun updateRecordButtonUi(recording: Boolean) {
-        binding.btnRecord.text = if (recording) "توقف ضبط" else "ضبط"
+        binding.btnRecord.text = if (recording) "توقف ضبط" else if (channels.getOrNull(currentIndex)?.isRadio == true) "ضبط MP3" else "ضبط"
         binding.btnRecord.setIconResource(if (recording) R.drawable.ic_stop_record else R.drawable.ic_record)
         val tint = ContextCompat.getColor(this, if (recording) R.color.live_red else R.color.text_primary)
         binding.btnRecord.setTextColor(tint)

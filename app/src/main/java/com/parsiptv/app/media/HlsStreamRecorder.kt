@@ -27,6 +27,7 @@ class HlsStreamRecorder(private val context: Context) {
         val success: Boolean,
         val displayName: String,
         val bytesWritten: Long,
+        val isRadio: Boolean = false,
         val errorMessage: String? = null
     )
 
@@ -51,6 +52,7 @@ class HlsStreamRecorder(private val context: Context) {
         scope: CoroutineScope,
         streamUrl: String,
         channelName: String,
+        isRadio: Boolean = false,
         onProgress: (elapsedSec: Long, bytes: Long) -> Unit,
         onStopped: (RecordingResult) -> Unit
     ) {
@@ -63,22 +65,40 @@ class HlsStreamRecorder(private val context: Context) {
             .replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")
             .trim('_')
             .take(28)
-            .ifEmpty { "Channel" }
+            .ifEmpty { if (isRadio) "Radio" else "Channel" }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        displayName = "PARS_IPTV_${safeName}_$stamp.ts"
+        displayName = if (isRadio) {
+            "PARS_Radio_${safeName}_$stamp.mp3"
+        } else {
+            "PARS_IPTV_${safeName}_$stamp.ts"
+        }
 
         recordJob = scope.launch(Dispatchers.IO) {
             var errorMsg: String? = null
             try {
-                val values = ContentValues().apply {
-                    put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
-                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp2t")
-                    put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/PARS-IPTV")
-                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                val values = if (isRadio) {
+                    ContentValues().apply {
+                        put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
+                        put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
+                        put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/PARS-IPTV")
+                        put(MediaStore.Audio.Media.IS_PENDING, 1)
+                    }
+                } else {
+                    ContentValues().apply {
+                        put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
+                        put(MediaStore.Video.Media.MIME_TYPE, "video/mp2t")
+                        put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/PARS-IPTV")
+                        put(MediaStore.Video.Media.IS_PENDING, 1)
+                    }
                 }
 
                 val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                val collectionUri = if (isRadio) {
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                } else {
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                }
+                val uri = resolver.insert(collectionUri, values)
                     ?: throw IllegalStateException("خطا در ایجاد فایل ضبط")
                 outputUri = uri
                 outputStream = resolver.openOutputStream(uri)
@@ -104,6 +124,7 @@ class HlsStreamRecorder(private val context: Context) {
                             success = finalBytes > 0L,
                             displayName = finalName,
                             bytesWritten = finalBytes,
+                            isRadio = isRadio,
                             errorMessage = if (finalBytes == 0L) (errorMsg ?: "داده‌ای ضبط نشد") else null
                         )
                     )
@@ -299,7 +320,7 @@ class HlsStreamRecorder(private val context: Context) {
                     context.contentResolver.delete(uri, null, null)
                 } else {
                     val done = ContentValues().apply {
-                        put(MediaStore.Video.Media.IS_PENDING, 0)
+                        put(MediaStore.MediaColumns.IS_PENDING, 0)
                     }
                     context.contentResolver.update(uri, done, null, null)
                 }
