@@ -1,5 +1,11 @@
 package com.parsiptv.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+
 import android.app.PictureInPictureParams
 import android.content.ContentValues
 import android.content.pm.ActivityInfo
