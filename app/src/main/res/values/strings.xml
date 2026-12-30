@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PARS IPTV</string>
-    <string name="app_subtitle">تلویزیون زنده فارسی • نسخه ۲.۰</string>
-    <string name="search_hint">جستجوی نام شبکه یا دسته‌بندی...</string>
-    <string name="empty_channels">شبکه‌ای با این جستجو پیدا نشد</string>
+    <string name="app_subtitle">تلویزیون و رادیو زنده فارسی • نسخه ۳.۱</string>
+    <string name="search_hint_tv">جستجوی شبکه تلویزیونی...</string>
+    <string name="search_hint_radio">جستجوی ایستگاه رادیویی...</string>
+    <string name="empty_channels">موردی با این جستجو پیدا نشد</string>
     <string name="live_badge">● زنده</string>
     <string name="retry">تلاش مجدد</string>
     <string name="prev_channel">قبلی</string>

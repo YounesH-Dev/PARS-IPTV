@@ -53,6 +53,7 @@ import com.parsiptv.app.epg.ChannelEpg
 import com.parsiptv.app.epg.EpgRepository
 import com.parsiptv.app.media.HlsStreamRecorder
 import com.parsiptv.app.model.Channel
+import com.parsiptv.app.ui.LogoBadgeGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -66,6 +67,8 @@ class PlayerActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_CHANNEL_INDEX = "extra_channel_index"
+        const val EXTRA_IS_RADIO = "extra_is_radio"
+        const val EXTRA_CHANNEL_NUMBER = "extra_channel_number"
         private const val SEEK_STEP_MS = 10_000L
         private const val HUD_AUTO_HIDE_MS = 6_000L
     }
@@ -85,7 +88,8 @@ class PlayerActivity : AppCompatActivity() {
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private val autoHideRunnable = Runnable {
-        if (!isInPictureInPictureMode && player?.isPlaying == true) {
+        val curIsRadio = channels.getOrNull(currentIndex)?.isRadio == true
+        if (!isInPictureInPictureMode && !curIsRadio && player?.isPlaying == true) {
             setHudVisible(false)
         }
     }
@@ -108,13 +112,20 @@ class PlayerActivity : AppCompatActivity() {
         audioBoostManager = AudioBoostManager(this)
         streamRecorder = HlsStreamRecorder(this)
 
-        channels = M3uParser.loadChannels(this)
+        val all = M3uParser.loadChannels(this)
+        val wantRadio = intent.getBooleanExtra(EXTRA_IS_RADIO, false)
+        channels = all.filter { it.isRadio == wantRadio }.ifEmpty { all }
         if (channels.isEmpty()) {
             finish()
             return
         }
 
-        currentIndex = intent.getIntExtra(EXTRA_CHANNEL_INDEX, 0).coerceIn(0, channels.lastIndex)
+        val targetNumber = intent.getIntExtra(EXTRA_CHANNEL_NUMBER, -1)
+        currentIndex = if (targetNumber > 0) {
+            channels.indexOfFirst { it.number == targetNumber }.takeIf { it >= 0 } ?: 0
+        } else {
+            intent.getIntExtra(EXTRA_CHANNEL_INDEX, 0).coerceIn(0, channels.lastIndex)
+        }
 
         setupInsets()
         setupControls()
@@ -313,6 +324,10 @@ class PlayerActivity : AppCompatActivity() {
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         updatePlayPauseIcon()
+                        if (channels.getOrNull(currentIndex)?.isRadio == true) {
+                            binding.radioBeatVisualizer.setPlayingState(isPlaying)
+                            binding.tvRadioLivePill.text = if (isPlaying) "📻 پخش زنده رادیو" else "⏸ پخش متوقف شد"
+                        }
                         if (isPlaying) resetHudAutoHide()
                     }
 
@@ -380,9 +395,39 @@ class PlayerActivity : AppCompatActivity() {
 
         binding.tvPlayerChannelName.text = channel.name
         binding.tvPlayerChannelGroup.text = channel.group
-        binding.ivPlayerLogo.load(channel.logoUrl.ifBlank { null }) {
-            placeholder(R.drawable.ic_tv_placeholder)
-            error(R.drawable.ic_tv_placeholder)
+        val badge = LogoBadgeGenerator.getDrawable(this, channel)
+        if (channel.logoUrl.isBlank()) {
+            binding.ivPlayerLogo.setImageDrawable(badge)
+        } else {
+            binding.ivPlayerLogo.load(channel.logoUrl) {
+                placeholder(badge)
+                error(badge)
+                fallback(badge)
+            }
+        }
+
+        if (channel.isRadio) {
+            binding.radioStageContainer.visibility = View.VISIBLE
+            binding.tvRadioStageName.text = channel.name
+            binding.tvRadioStageGroup.text = channel.group
+            binding.tvRadioLivePill.text = "📻 پخش زنده رادیو"
+            if (channel.logoUrl.isBlank()) {
+                binding.ivRadioStageLogo.setImageDrawable(badge)
+            } else {
+                binding.ivRadioStageLogo.load(channel.logoUrl) {
+                    placeholder(badge)
+                    error(badge)
+                    fallback(badge)
+                }
+            }
+            binding.radioBeatVisualizer.onBeatPulse = { alpha ->
+                binding.radioLogoRingCard.alpha = alpha
+            }
+            binding.radioBeatVisualizer.setPlayingState(true)
+            binding.radioBeatVisualizer.start()
+        } else {
+            binding.radioBeatVisualizer.stop()
+            binding.radioStageContainer.visibility = View.GONE
         }
         binding.errorContainer.visibility = View.GONE
         binding.progressBuffering.visibility = View.VISIBLE
@@ -404,6 +449,7 @@ class PlayerActivity : AppCompatActivity() {
             trackSelectionParameters = trackSelectionParameters
                 .buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                .setPreferredAudioLanguages("fa", "per", "ar", "en")
                 .build()
             stop()
             setMediaSource(mediaSource)

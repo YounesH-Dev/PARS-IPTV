@@ -16,6 +16,91 @@
         app:surface_type="texture_view"
         app:use_controller="false" />
 
+        <!-- Radio Now-Playing Stage with 28-Bar Animated Beat Visualizer -->
+    <LinearLayout
+        android:id="@+id/radioStageContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/bg_dark"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingBottom="110dp"
+        android:paddingTop="64dp"
+        android:visibility="gone">
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/radioLogoRingCard"
+            android:layout_width="136dp"
+            android:layout_height="136dp"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/surface_logo_bg"
+            app:cardCornerRadius="28dp"
+            app:cardElevation="6dp"
+            app:strokeColor="@color/accent_primary"
+            app:strokeWidth="2.5dp">
+
+            <ImageView
+                android:id="@+id/ivRadioStageLogo"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:padding="10dp"
+                android:scaleType="fitCenter" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:id="@+id/tvRadioLivePill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_live_badge"
+            android:fontFamily="@font/arad"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="5dp"
+            android:text="📻 پخش زنده رادیو"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvRadioStageName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/arad"
+            android:gravity="center"
+            android:textColor="@color/text_primary"
+            android:textSize="21sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvRadioStageGroup"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="20dp"
+            android:gravity="center"
+            android:textColor="@color/accent_primary"
+            android:textSize="13sp" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="94dp"
+            app:cardBackgroundColor="@color/surface_card"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="2dp"
+            app:strokeColor="@color/divider_subtle"
+            app:strokeWidth="1dp">
+
+            <com.parsiptv.app.ui.RadioBeatVisualizerView
+                android:id="@+id/radioBeatVisualizer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="12dp" />
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+
     <!-- Tap anywhere on video to toggle HUD -->
     <View
         android:id="@+id/playerTouchLayer"
@@ -62,6 +147,7 @@
 
             <TextView
                 android:id="@+id/tvPlayerChannelName"
+                android:fontFamily="@font/arad"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"

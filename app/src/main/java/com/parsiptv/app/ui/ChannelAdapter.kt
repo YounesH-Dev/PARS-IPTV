@@ -7,7 +7,6 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
-import com.parsiptv.app.R
 import com.parsiptv.app.databinding.ItemChannelBinding
 import com.parsiptv.app.epg.ChannelEpg
 import com.parsiptv.app.model.Channel
@@ -34,7 +33,7 @@ class ChannelAdapter(
 
     override fun onBindViewHolder(holder: ChannelViewHolder, position: Int) {
         val channel = getItem(position)
-        holder.bind(channel, epgMap[channel.tvgId])
+        holder.bind(channel, if (channel.isRadio) null else epgMap[channel.tvgId])
     }
 
     class ChannelViewHolder(
@@ -55,10 +54,15 @@ class ChannelAdapter(
                 binding.tvChannelEpgNow.visibility = View.GONE
             }
 
-            binding.ivChannelLogo.load(channel.logoUrl.ifBlank { null }) {
-                placeholder(R.drawable.ic_tv_placeholder)
-                error(R.drawable.ic_tv_placeholder)
-                fallback(R.drawable.ic_tv_placeholder)
+            val badge = LogoBadgeGenerator.getDrawable(binding.root.context, channel)
+            if (channel.logoUrl.isBlank()) {
+                binding.ivChannelLogo.setImageDrawable(badge)
+            } else {
+                binding.ivChannelLogo.load(channel.logoUrl) {
+                    placeholder(badge)
+                    error(badge)
+                    fallback(badge)
+                }
             }
 
             binding.root.setOnClickListener {
@@ -78,7 +82,9 @@ class ChannelAdapter(
 
     private object DiffCallback : DiffUtil.ItemCallback<Channel>() {
         override fun areItemsTheSame(oldItem: Channel, newItem: Channel): Boolean {
-            return oldItem.number == newItem.number && oldItem.streamUrl == newItem.streamUrl
+            return oldItem.isRadio == newItem.isRadio &&
+                oldItem.number == newItem.number &&
+                oldItem.streamUrl == newItem.streamUrl
         }
 
         override fun areContentsTheSame(oldItem: Channel, newItem: Channel): Boolean {

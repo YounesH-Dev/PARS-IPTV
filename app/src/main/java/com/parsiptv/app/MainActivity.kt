@@ -3,9 +3,12 @@ package com.parsiptv.app
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -15,11 +18,13 @@ import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.button.MaterialButton
+import com.parsiptv.app.auth.AuthManager
 import com.parsiptv.app.data.M3uParser
 import com.parsiptv.app.databinding.ActivityMainBinding
 import com.parsiptv.app.epg.EpgRepository
 import com.parsiptv.app.model.Channel
 import com.parsiptv.app.ui.ChannelAdapter
+import com.parsiptv.app.update.UpdateChecker
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -28,29 +33,123 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: ChannelAdapter
 
     private var allChannels: List<Channel> = emptyList()
-    private var selectedGroup: String = GROUP_ALL
+    private var tvChannels: List<Channel> = emptyList()
+    private var radioChannels: List<Channel> = emptyList()
+
+    private var isRadioMode: Boolean = false
+    private var selectedGroup: String = "همه شبکه‌ها"
     private var searchQuery: String = ""
     private val categoryButtons = mutableListOf<Pair<String, MaterialButton>>()
 
-    companion object {
-        private const val GROUP_ALL = "همه شبکه‌ها"
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
+        AuthManager.applySavedTheme(this)
         super.onCreate(savedInstanceState)
-        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
+        val session = AuthManager.currentSession ?: AuthManager.tryRestoreSession(this)
+        if (session == null) {
+            startActivity(Intent(this, LoginActivity::class.java))
+            finish()
+            return
+        }
+
+        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         applySystemInsets()
 
         allChannels = M3uParser.loadChannels(this)
+        tvChannels = allChannels.filter { !it.isRadio }
+        radioChannels = allChannels.filter { it.isRadio }
+
+        setupHeader(session.displayName, session.isAdmin)
+        setupHomeChooser()
         setupRecyclerView()
-        setupCategoryButtons()
         setupSearch()
-        applyFilter()
         loadInitialEpg()
+    }
+
+    private fun setupHeader(displayName: String, isAdmin: Boolean) {
+        binding.tvUserGreeting.text = if (isAdmin) "👑 مدیر سیستم • نسخه ۳.۱" else "👤 $displayName • نسخه ۳.۱"
+
+        // Update & User Management buttons are strictly visible ONLY to Admin
+        binding.btnAdminUpdate.visibility = if (isAdmin) View.VISIBLE else View.GONE
+        binding.btnAdminUsers.visibility = if (isAdmin) View.VISIBLE else View.GONE
+
+        val isLight = AuthManager.isLightTheme(this)
+        binding.btnThemeToggle.text = if (isLight) "🌙" else "☀️"
+
+        binding.btnThemeToggle.setOnClickListener {
+            val nextLight = !AuthManager.isLightTheme(this)
+            AuthManager.setLightTheme(this, nextLight)
+            recreate()
+        }
+
+        binding.btnLockApp.setOnClickListener {
+            AuthManager.lockAndClearSession(this)
+            val intent = Intent(this, LoginActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+            startActivity(intent)
+            finish()
+        }
+
+        binding.btnAdminUpdate.setOnClickListener {
+            if (!AuthManager.isCurrentUserAdmin()) return@setOnClickListener
+            showAdminUpdateDialog()
+        }
+
+        binding.btnAdminUsers.setOnClickListener {
+            if (!AuthManager.isCurrentUserAdmin()) return@setOnClickListener
+            showAdminUsersDialog()
+        }
+    }
+
+    private fun setupHomeChooser() {
+        val tvCountFa = toPersianDigits(tvChannels.size.toString())
+        val radioCountFa = toPersianDigits(radioChannels.size.toString())
+        val tvCatsFa = toPersianDigits(tvChannels.map { it.group }.distinct().size.toString())
+        val radioCatsFa = toPersianDigits(radioChannels.map { it.group }.distinct().size.toString())
+
+        binding.tvHomeTvSub.text = "$tvCountFa شبکه در $tvCatsFa دسته موضوعی"
+        binding.tvHomeRadioSub.text = "$radioCountFa ایستگاه در $radioCatsFa دسته موضوعی"
+        binding.btnModeTv.text = "📺 تلویزیون ($tvCountFa)"
+        binding.btnModeRadio.text = "📻 رادیو ($radioCountFa)"
+
+        binding.cardHomeTv.setOnClickListener { enterMediaMode(isRadio = false) }
+        binding.cardHomeRadio.setOnClickListener { enterMediaMode(isRadio = true) }
+        binding.btnModeTv.setOnClickListener { enterMediaMode(isRadio = false) }
+        binding.btnModeRadio.setOnClickListener { enterMediaMode(isRadio = true) }
+    }
+
+    private fun enterMediaMode(isRadio: Boolean) {
+        isRadioMode = isRadio
+        binding.homeSectionChooser.visibility = View.GONE
+        binding.sectionBrowserContainer.visibility = View.VISIBLE
+
+        selectedGroup = if (isRadio) "همه رادیوها" else "همه شبکه‌ها"
+        binding.etSearch.hint = getString(if (isRadio) R.string.search_hint_radio else R.string.search_hint_tv)
+
+        updateModeSwitcherStyles()
+        setupCategoryButtons()
+        applyFilter()
+    }
+
+    private fun updateModeSwitcherStyles() {
+        val activeBg = ContextCompat.getColor(this, R.color.accent_primary)
+        val activeText = ContextCompat.getColor(this, R.color.on_accent)
+        val idleBg = ContextCompat.getColor(this, R.color.surface_elevated)
+        val idleText = ContextCompat.getColor(this, R.color.text_primary)
+        val idleStroke = ContextCompat.getColor(this, R.color.divider_subtle)
+
+        fun style(btn: MaterialButton, active: Boolean) {
+            btn.backgroundTintList = ColorStateList.valueOf(if (active) activeBg else idleBg)
+            btn.setTextColor(if (active) activeText else idleText)
+            btn.strokeColor = ColorStateList.valueOf(if (active) activeBg else idleStroke)
+        }
+
+        style(binding.btnModeTv, !isRadioMode)
+        style(binding.btnModeRadio, isRadioMode)
     }
 
     private fun loadInitialEpg() {
@@ -76,15 +175,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupRecyclerView() {
-        val spanCount = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            3
-        } else {
-            2
-        }
+        val spanCount = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 3 else 2
 
         adapter = ChannelAdapter { channel ->
             val intent = Intent(this, PlayerActivity::class.java).apply {
-                putExtra(PlayerActivity.EXTRA_CHANNEL_INDEX, channel.number - 1)
+                putExtra(PlayerActivity.EXTRA_IS_RADIO, channel.isRadio)
+                putExtra(PlayerActivity.EXTRA_CHANNEL_NUMBER, channel.number)
             }
             startActivity(intent)
         }
@@ -94,8 +190,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupCategoryButtons() {
-        val groups = linkedSetOf(GROUP_ALL)
-        allChannels.forEach { groups.add(it.group) }
+        val activePool = if (isRadioMode) radioChannels else tvChannels
+        val allLabel = if (isRadioMode) "همه رادیوها" else "همه شبکه‌ها"
+        val groups = linkedSetOf(allLabel)
+        activePool.forEach { groups.add(it.group) }
 
         binding.categoryButtonsContainer.removeAllViews()
         categoryButtons.clear()
@@ -123,7 +221,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateCategoryButtonStates() {
         val activeBg = ContextCompat.getColor(this, R.color.accent_primary)
-        val activeText = ContextCompat.getColor(this, R.color.bg_dark)
+        val activeText = ContextCompat.getColor(this, R.color.on_accent)
         val idleBg = ContextCompat.getColor(this, R.color.surface_elevated)
         val idleText = ContextCompat.getColor(this, R.color.text_primary)
         val idleStroke = ContextCompat.getColor(this, R.color.divider_subtle)
@@ -149,8 +247,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyFilter() {
-        val filtered = allChannels.filter { channel ->
-            val matchesGroup = selectedGroup == GROUP_ALL || channel.group == selectedGroup
+        val activePool = if (isRadioMode) radioChannels else tvChannels
+        val allLabel = if (isRadioMode) "همه رادیوها" else "همه شبکه‌ها"
+
+        val filtered = activePool.filter { channel ->
+            val matchesGroup = selectedGroup == allLabel || channel.group == selectedGroup
             val matchesSearch = searchQuery.isEmpty() ||
                 channel.name.contains(searchQuery, ignoreCase = true) ||
                 channel.group.contains(searchQuery, ignoreCase = true) ||
@@ -159,8 +260,61 @@ class MainActivity : AppCompatActivity() {
         }
 
         adapter.submitList(filtered)
-        binding.tvChannelCount.text = "${toPersianDigits(filtered.size.toString())} شبکه"
+        val unit = if (isRadioMode) "رادیو" else "شبکه"
+        binding.tvChannelCount.text = "${toPersianDigits(filtered.size.toString())} $unit"
         binding.tvEmptyState.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun showAdminUpdateDialog() {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("🔄 به‌روزرسانی PARS IPTV (ویژه مدیر)")
+            .setMessage("در حال بررسی آخرین نسخه در گیت‌هاب...")
+            .setNegativeButton("بستن", null)
+            .setNeutralButton("صفحه گیت‌هاب") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.RELEASES_PAGE_URL)))
+            }
+            .create()
+        dialog.show()
+
+        lifecycleScope.launch {
+            val res = UpdateChecker.checkForUpdates(this@MainActivity)
+            if (!dialog.isShowing) return@launch
+            dialog.setMessage("نسخه فعلی: ${res.currentVersion}\n\n${res.message}")
+            if (res.hasUpdate && !res.apkDownloadUrl.isNullOrBlank()) {
+                dialog.setButton(AlertDialog.BUTTON_POSITIVE, "⬇ دانلود نسخه جدید") { _, _ ->
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(res.apkDownloadUrl)))
+                }
+            }
+        }
+    }
+
+    private fun showAdminUsersDialog() {
+        val users = AuthManager.getRegisteredUsers(this)
+        if (users.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("👥 کاربران ثبت‌نام‌شده (جیمیل)")
+                .setMessage("هنوز کاربری با جیمیل ثبت‌نام نکرده است.")
+                .setPositiveButton("بستن", null)
+                .show()
+            return
+        }
+        val labels = users.map { "${it.displayName} (${it.email})" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("👥 کاربران جیمیل (برای حذف لمس کنید)")
+            .setItems(labels) { _, which ->
+                val target = users[which]
+                AlertDialog.Builder(this)
+                    .setTitle("حذف کاربر")
+                    .setMessage("آیا حساب ${target.email} حذف شود؟")
+                    .setPositiveButton("حذف") { _, _ ->
+                        AuthManager.deleteUser(this, target.email)
+                        Toast.makeText(this, "حساب ${target.email} حذف شد", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("لغو", null)
+                    .show()
+            }
+            .setPositiveButton("بستن", null)
+            .show()
     }
 
     private fun toPersianDigits(input: String): String {

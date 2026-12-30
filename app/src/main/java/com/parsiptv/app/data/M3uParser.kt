@@ -20,7 +20,8 @@ object M3uParser {
             .useLines { it.map { line -> line.trim() }.toList() }
 
         var pendingExtInf: String? = null
-        var index = 1
+        var tvIndex = 1
+        var radioIndex = 1
 
         for (line in lines) {
             if (line.isEmpty()) continue
@@ -32,7 +33,7 @@ object M3uParser {
                     val extInf = pendingExtInf
                     val attrs = mutableMapOf<String, String>()
                     attrRegex.findAll(extInf).forEach { match ->
-                        attrs[match.groupValues[1]] = match.groupValues[2]
+                        attrs[match.groupValues[1].lowercase()] = match.groupValues[2]
                     }
 
                     val commaIndex = extInf.lastIndexOf(',')
@@ -42,18 +43,25 @@ object M3uParser {
                         ""
                     }
 
+                    val group = attrs["group-title"].orEmpty().ifEmpty { "سایر" }
+                    val mediaType = attrs["media-type"].orEmpty()
+                    val isRadio = mediaType.equals("radio", ignoreCase = true) ||
+                        group.equals("رادیو", ignoreCase = true)
+
+                    val num = if (isRadio) radioIndex++ else tvIndex++
                     val channelName = titleAfterComma.ifEmpty {
-                        attrs["tvg-name"].orEmpty().ifEmpty { "شبکه $index" }
+                        attrs["tvg-name"].orEmpty().ifEmpty { if (isRadio) "رادیو $num" else "شبکه $num" }
                     }
 
                     result.add(
                         Channel(
-                            number = index++,
+                            number = num,
                             tvgId = attrs["tvg-id"].orEmpty(),
                             name = channelName,
                             logoUrl = attrs["tvg-logo"].orEmpty(),
-                            group = attrs["group-title"].orEmpty().ifEmpty { "سایر" },
-                            streamUrl = line
+                            group = group,
+                            streamUrl = line,
+                            isRadio = isRadio
                         )
                     )
                     pendingExtInf = null

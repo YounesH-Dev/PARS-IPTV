@@ -11,8 +11,8 @@ android {
         applicationId = "com.parsiptv.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.0.0"
+        versionCode = 4
+        versionName = "3.1.0"
     }
 
     buildTypes {
@@ -47,13 +47,13 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
 
-    // Media3 ExoPlayer (HLS IPTV playback)
+    // Media3 ExoPlayer (HLS IPTV & Live Radio playback)
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
 
-    // Networking & Image Loading (PNG/JPG/SVG logos)
+    // Networking & Image Loading (PNG/JPG/WebP/SVG logos)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil:2.7.0")
     implementation("io.coil-kt:coil-svg:2.7.0")
