@@ -158,7 +158,7 @@ class MainActivity : AppCompatActivity() {
         binding.tvHomeIribSub.text = "$iribCountFa شبکه در $iribCatsFa دسته موضوعی"
         binding.btnModeTv.text = "📺 تلویزیون ($tvCountFa)"
         binding.btnModeRadio.text = "📻 رادیو ($radioCountFa)"
-        binding.btnModeIrib.text = "🏛 IRIB ($iribCountFa)"
+        binding.btnModeIrib.text = "IRIB ($iribCountFa)"
 
         binding.cardHomeTv.setOnClickListener { enterMediaMode("tv") }
         binding.cardHomeRadio.setOnClickListener { enterMediaMode("radio") }

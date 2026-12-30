@@ -24,6 +24,7 @@ import android.view.TextureView
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.SeekBar
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
@@ -207,8 +208,25 @@ class PlayerActivity : AppCompatActivity() {
             updatePlayPauseIcon()
         }
 
-        // Middle-side quick controls: Volume +/-, Stop, Exclusive Share Link
+        // Middle-side quick controls: Volume slider + +/-, Stop, Exclusive Share Link
+        binding.seekVolume.max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         updateVolumePercentLabel()
+        binding.seekVolume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    resetHudAutoHide()
+                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, progress, 0)
+                    updateVolumePercentLabel(updateSlider = false)
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                resetHudAutoHide()
+            }
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                resetHudAutoHide()
+            }
+        })
+
         binding.btnVolUp.setOnClickListener {
             resetHudAutoHide()
             audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
@@ -322,7 +340,7 @@ class PlayerActivity : AppCompatActivity() {
             binding.btnAspectRatio.text = resizeModeLabels[resizeModeIndex]
         }
 
-        binding.btnFullscreen.setOnClickListener {
+        val toggleScreenOrientation = {
             resetHudAutoHide()
             val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             requestedOrientation = if (isLandscape) {
@@ -331,6 +349,8 @@ class PlayerActivity : AppCompatActivity() {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             }
         }
+        binding.btnFullscreen.setOnClickListener { toggleScreenOrientation() }
+        binding.btnCenterRotate.setOnClickListener { toggleScreenOrientation() }
 
         binding.btnPip.setOnClickListener {
             enterPipMode()
@@ -341,11 +361,22 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateVolumePercentLabel() {
+    private fun updateVolumePercentLabel(updateSlider: Boolean = true) {
         val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         val pct = (cur * 100) / max
         binding.tvVolPercent.text = "${toPersianDigits(pct.toString())}٪"
+        if (updateSlider) {
+            if (binding.seekVolume.max != max) binding.seekVolume.max = max
+            binding.seekVolume.progress = cur
+        }
+    }
+
+    private fun updateCenterRotateVisibility() {
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val isRadio = channels.getOrNull(currentIndex)?.isRadio == true
+        binding.btnCenterRotate.visibility =
+            if (isHudVisible && !isLandscape && !isRadio && !isInPictureInPictureMode) View.VISIBLE else View.GONE
     }
 
     private fun setHudVisible(visible: Boolean) {
@@ -354,8 +385,8 @@ class PlayerActivity : AppCompatActivity() {
         val state = if (visible) View.VISIBLE else View.GONE
         binding.topOverlayBar.visibility = state
         binding.bottomControlDeck.visibility = state
-        val isRadio = channels.getOrNull(currentIndex)?.isRadio == true
-        binding.sidePlayerDock.visibility = if (visible || isRadio) View.VISIBLE else View.GONE
+        binding.sidePlayerDock.visibility = state
+        updateCenterRotateVisibility()
         if (visible) {
             resetHudAutoHide()
         } else {
@@ -1017,6 +1048,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (isInPictureInPictureMode) {
             binding.topOverlayBar.visibility = View.GONE
+            binding.btnCenterRotate.visibility = View.GONE
             binding.sidePlayerDock.visibility = View.GONE
             binding.bottomControlDeck.visibility = View.GONE
         } else {
@@ -1026,7 +1058,13 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        updateImmersiveMode(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        val isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        updateImmersiveMode(isLandscape)
+        if (isLandscape) {
+            binding.btnCenterRotate.visibility = View.GONE
+        } else {
+            updateCenterRotateVisibility()
+        }
     }
 
     private fun updateImmersiveMode(immersive: Boolean) {

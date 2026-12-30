@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+
+    <!-- Turban (عمامه) sitting on top of TV -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="1.8"
+        android:pathData="M16,22 C14,11 21,4 32,4 C43,4 50,11 48,22 C45,26 19,26 16,22 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="2.2"
+        android:pathData="M18,17 C26,10 38,10 46,17" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="1.8"
+        android:pathData="M21,11 C28,7 36,7 43,11" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E2E8F0"
+        android:strokeWidth="1.5"
+        android:pathData="M29,5 C31,11 33,17 32,23" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="1.6"
+        android:pathData="M17,22 C25,19.5 39,19.5 47,22" />
+
+    <!-- TV Bezel -->
+    <path
+        android:fillColor="#1E293B"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.4"
+        android:pathData="M14,25 L50,25 A6,6 0 0,1 56,31 L56,49 A6,6 0 0,1 50,55 L14,55 A6,6 0 0,1 8,49 L8,31 A6,6 0 0,1 14,25 Z" />
+
+    <!-- TV Screen -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M16,30 L48,30 A3,3 0 0,1 51,33 L51,47 A3,3 0 0,1 48,50 L16,50 A3,3 0 0,1 13,47 L13,33 A3,3 0 0,1 16,30 Z" />
+
+    <!-- TV Stand -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M22,55 L17,61 M42,55 L47,61 M24,59 L40,59" />
+</vector>

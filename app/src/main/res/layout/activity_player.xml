@@ -194,6 +194,19 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Center Screen Rotation Button (visible in portrait, hides automatically in fullscreen/landscape) -->
+    <ImageButton
+        android:id="@+id/btnCenterRotate"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_player_dock"
+        android:contentDescription="@string/fullscreen"
+        android:padding="14dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_screen_rotate"
+        android:visibility="visible" />
+
         <!-- Middle-Side Floating Quick Controls (Volume +/-, Stop, Exclusive Share Link) -->
     <LinearLayout
         android:id="@+id/sidePlayerDock"
@@ -226,6 +239,22 @@
             android:textColor="@color/accent_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
+
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="108dp"
+            android:layout_marginVertical="2dp">
+
+            <SeekBar
+                android:id="@+id/seekVolume"
+                android:layout_width="102dp"
+                android:layout_height="36dp"
+                android:layout_gravity="center"
+                android:progressBackgroundTint="#44FFFFFF"
+                android:progressTint="@color/accent_primary"
+                android:rotation="270"
+                android:thumbTint="@color/accent_primary" />
+        </FrameLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnVolDown"

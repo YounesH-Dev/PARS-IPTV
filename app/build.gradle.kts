@@ -11,12 +11,25 @@ android {
         applicationId = "com.parsiptv.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 9
-        versionName = "4.0.0"
+        versionCode = 11
+        versionName = "4.1.5"
+    }
+
+    signingConfigs {
+        create("parsSigning") {
+            storeFile = file("pars_iptv.keystore")
+            storePassword = "ParsIptv2026!"
+            keyAlias = "parsiptv"
+            keyPassword = "ParsIptv2026!"
+        }
     }
 
     buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("parsSigning")
+        }
         release {
+            signingConfig = signingConfigs.getByName("parsSigning")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

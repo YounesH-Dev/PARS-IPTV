@@ -267,12 +267,12 @@
                 android:orientation="horizontal"
                 android:padding="18dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="🏛"
-                    android:textSize="40sp" />
+                <ImageView
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="14dp"
+                    android:contentDescription="تلویزیون IRIB"
+                    android:src="@drawable/ic_irib_turban_tv" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -294,7 +294,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="۲۵ شبکه در ۵ دسته موضوعی"
+                        android:text="۵۹ شبکه در ۶ دسته موضوعی"
                         android:textColor="@color/accent_primary"
                         android:textSize="12.5sp" />
 
@@ -361,8 +361,13 @@
                 android:layout_weight="1"
                 android:fontFamily="@font/arad"
                 android:paddingHorizontal="4dp"
-                android:text="🏛 IRIB"
-                android:textSize="11sp" />
+                android:text="IRIB"
+                android:textSize="11sp"
+                app:icon="@drawable/ic_irib_turban_tv"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="18dp"
+                app:iconTint="@null" />
 
             <TextView
                 android:id="@+id/tvChannelCount"
