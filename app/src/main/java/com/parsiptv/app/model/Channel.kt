@@ -7,5 +7,13 @@ data class Channel(
     val logoUrl: String,
     val group: String,
     val streamUrl: String,
-    val isRadio: Boolean = false
-)
+    val isRadio: Boolean = false,
+    val isIrib: Boolean = false
+) {
+    val mediaSection: String
+        get() = when {
+            isRadio -> "radio"
+            isIrib -> "irib"
+            else -> "tv"
+        }
+}

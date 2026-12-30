@@ -36,8 +36,9 @@ class MainActivity : AppCompatActivity() {
     private var allChannels: List<Channel> = emptyList()
     private var tvChannels: List<Channel> = emptyList()
     private var radioChannels: List<Channel> = emptyList()
+    private var iribChannels: List<Channel> = emptyList()
 
-    private var isRadioMode: Boolean = false
+    private var activeSection: String = "tv"
     private var selectedGroup: String = "همه شبکه‌ها"
     private var searchQuery: String = ""
     private val categoryButtons = mutableListOf<Pair<String, MaterialButton>>()
@@ -60,18 +61,44 @@ class MainActivity : AppCompatActivity() {
         applySystemInsets()
 
         allChannels = M3uParser.loadChannels(this)
-        tvChannels = allChannels.filter { !it.isRadio }
+        tvChannels = allChannels.filter { !it.isRadio && !it.isIrib }
         radioChannels = allChannels.filter { it.isRadio }
+        iribChannels = allChannels.filter { it.isIrib }
 
         setupHeader(session.displayName, session.isAdmin)
         setupHomeChooser()
         setupRecyclerView()
         setupSearch()
         loadInitialEpg()
+        handleIncomingDeepLink(intent?.getStringExtra(EXTRA_DEEP_LINK))
+    }
+
+    private fun handleIncomingDeepLink(rawUri: String?) {
+        if (rawUri.isNullOrBlank()) return
+        val uri = Uri.parse(rawUri)
+        if (!uri.scheme.equals("parsiptv", ignoreCase = true)) return
+        val segs = uri.pathSegments
+        if (segs.size < 2) return
+        val section = when (segs[0].lowercase()) {
+            "radio" -> "radio"
+            "irib" -> "irib"
+            else -> "tv"
+        }
+        val num = segs[1].toIntOrNull() ?: return
+        val pool = getSectionPool(section)
+        val target = pool.firstOrNull { it.number == num } ?: return
+
+        enterMediaMode(section)
+        val playerIntent = Intent(this, PlayerActivity::class.java).apply {
+            putExtra(PlayerActivity.EXTRA_SECTION, target.mediaSection)
+            putExtra(PlayerActivity.EXTRA_IS_RADIO, target.isRadio)
+            putExtra(PlayerActivity.EXTRA_CHANNEL_NUMBER, target.number)
+        }
+        startActivity(playerIntent)
     }
 
     private fun setupHeader(displayName: String, isAdmin: Boolean) {
-        binding.tvUserGreeting.text = if (isAdmin) "👑 مدیر سیستم • نسخه ۳.۴" else "👤 $displayName • نسخه ۳.۴"
+        binding.tvUserGreeting.text = if (isAdmin) "👑 مدیر سیستم • نسخه ۴.۰" else "👤 $displayName • نسخه ۴.۰"
 
         // Update button is visible to ALL users (source URL hidden from non-admins);
         // User Management button is strictly visible ONLY to Admin
@@ -106,30 +133,52 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun getSectionPool(section: String): List<Channel> = when (section) {
+        "radio" -> radioChannels
+        "irib" -> iribChannels
+        else -> tvChannels
+    }
+
+    private fun getAllLabel(section: String): String = when (section) {
+        "radio" -> "همه رادیوها"
+        "irib" -> "همه شبکه‌های IRIB"
+        else -> "همه شبکه‌ها"
+    }
+
     private fun setupHomeChooser() {
         val tvCountFa = toPersianDigits(tvChannels.size.toString())
         val radioCountFa = toPersianDigits(radioChannels.size.toString())
+        val iribCountFa = toPersianDigits(iribChannels.size.toString())
         val tvCatsFa = toPersianDigits(tvChannels.map { it.group }.distinct().size.toString())
         val radioCatsFa = toPersianDigits(radioChannels.map { it.group }.distinct().size.toString())
+        val iribCatsFa = toPersianDigits(iribChannels.map { it.group }.distinct().size.toString())
 
         binding.tvHomeTvSub.text = "$tvCountFa شبکه در $tvCatsFa دسته موضوعی"
         binding.tvHomeRadioSub.text = "$radioCountFa ایستگاه در $radioCatsFa دسته موضوعی"
+        binding.tvHomeIribSub.text = "$iribCountFa شبکه در $iribCatsFa دسته موضوعی"
         binding.btnModeTv.text = "📺 تلویزیون ($tvCountFa)"
         binding.btnModeRadio.text = "📻 رادیو ($radioCountFa)"
+        binding.btnModeIrib.text = "🏛 IRIB ($iribCountFa)"
 
-        binding.cardHomeTv.setOnClickListener { enterMediaMode(isRadio = false) }
-        binding.cardHomeRadio.setOnClickListener { enterMediaMode(isRadio = true) }
-        binding.btnModeTv.setOnClickListener { enterMediaMode(isRadio = false) }
-        binding.btnModeRadio.setOnClickListener { enterMediaMode(isRadio = true) }
+        binding.cardHomeTv.setOnClickListener { enterMediaMode("tv") }
+        binding.cardHomeRadio.setOnClickListener { enterMediaMode("radio") }
+        binding.cardHomeIrib.setOnClickListener { enterMediaMode("irib") }
+        binding.btnModeTv.setOnClickListener { enterMediaMode("tv") }
+        binding.btnModeRadio.setOnClickListener { enterMediaMode("radio") }
+        binding.btnModeIrib.setOnClickListener { enterMediaMode("irib") }
     }
 
-    private fun enterMediaMode(isRadio: Boolean) {
-        isRadioMode = isRadio
+    private fun enterMediaMode(section: String) {
+        activeSection = section
         binding.homeSectionChooser.visibility = View.GONE
         binding.sectionBrowserContainer.visibility = View.VISIBLE
 
-        selectedGroup = if (isRadio) "همه رادیوها" else "همه شبکه‌ها"
-        binding.etSearch.hint = getString(if (isRadio) R.string.search_hint_radio else R.string.search_hint_tv)
+        selectedGroup = getAllLabel(section)
+        binding.etSearch.hint = when (section) {
+            "radio" -> getString(R.string.search_hint_radio)
+            "irib" -> "جستجوی شبکه IRIB..."
+            else -> getString(R.string.search_hint_tv)
+        }
 
         updateModeSwitcherStyles()
         setupCategoryButtons()
@@ -149,8 +198,9 @@ class MainActivity : AppCompatActivity() {
             btn.strokeColor = ColorStateList.valueOf(if (active) activeBg else idleStroke)
         }
 
-        style(binding.btnModeTv, !isRadioMode)
-        style(binding.btnModeRadio, isRadioMode)
+        style(binding.btnModeTv, activeSection == "tv")
+        style(binding.btnModeRadio, activeSection == "radio")
+        style(binding.btnModeIrib, activeSection == "irib")
     }
 
     private fun loadInitialEpg() {
@@ -180,6 +230,7 @@ class MainActivity : AppCompatActivity() {
 
         adapter = ChannelAdapter { channel ->
             val intent = Intent(this, PlayerActivity::class.java).apply {
+                putExtra(PlayerActivity.EXTRA_SECTION, channel.mediaSection)
                 putExtra(PlayerActivity.EXTRA_IS_RADIO, channel.isRadio)
                 putExtra(PlayerActivity.EXTRA_CHANNEL_NUMBER, channel.number)
             }
@@ -191,8 +242,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupCategoryButtons() {
-        val activePool = if (isRadioMode) radioChannels else tvChannels
-        val allLabel = if (isRadioMode) "همه رادیوها" else "همه شبکه‌ها"
+        val activePool = getSectionPool(activeSection)
+        val allLabel = getAllLabel(activeSection)
         val groups = linkedSetOf(allLabel)
         activePool.forEach { groups.add(it.group) }
 
@@ -248,8 +299,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyFilter() {
-        val activePool = if (isRadioMode) radioChannels else tvChannels
-        val allLabel = if (isRadioMode) "همه رادیوها" else "همه شبکه‌ها"
+        val activePool = getSectionPool(activeSection)
+        val allLabel = getAllLabel(activeSection)
 
         val filtered = activePool.filter { channel ->
             val matchesGroup = selectedGroup == allLabel || channel.group == selectedGroup
@@ -261,7 +312,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         adapter.submitList(filtered)
-        val unit = if (isRadioMode) "رادیو" else "شبکه"
+        val unit = if (activeSection == "radio") "رادیو" else "شبکه"
         binding.tvChannelCount.text = "${toPersianDigits(filtered.size.toString())} $unit"
         binding.tvEmptyState.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
     }

@@ -84,6 +84,8 @@ class PlayerActivity : AppCompatActivity() {
     private var currentChannelEpg: ChannelEpg? = null
     private var epgJob: Job? = null
     private var isHudVisible: Boolean = true
+    private var isManuallyStopped: Boolean = false
+    private lateinit var audioManager: AudioManager
     private var manualQualityLabel: String? = null
 
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -111,10 +113,12 @@ class PlayerActivity : AppCompatActivity() {
 
         audioBoostManager = AudioBoostManager(this)
         streamRecorder = HlsStreamRecorder(this)
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
         val all = M3uParser.loadChannels(this)
-        val wantRadio = intent.getBooleanExtra(EXTRA_IS_RADIO, false)
-        channels = all.filter { it.isRadio == wantRadio }.ifEmpty { all }
+        val section = intent.getStringExtra(EXTRA_SECTION)
+            ?: if (intent.getBooleanExtra(EXTRA_IS_RADIO, false)) "radio" else "tv"
+        channels = all.filter { it.mediaSection == section }.ifEmpty { all }
         if (channels.isEmpty()) {
             finish()
             return
@@ -179,6 +183,11 @@ class PlayerActivity : AppCompatActivity() {
 
         binding.btnPlayPause.setOnClickListener {
             resetHudAutoHide()
+            if (isManuallyStopped) {
+                isManuallyStopped = false
+                playChannelAt(currentIndex)
+                return@setOnClickListener
+            }
             val exo = player ?: return@setOnClickListener
             if (exo.isPlaying) {
                 exo.pause()
@@ -189,6 +198,56 @@ class PlayerActivity : AppCompatActivity() {
                 exo.play()
             }
             updatePlayPauseIcon()
+        }
+
+        // Middle-side quick controls: Volume +/-, Stop, Exclusive Share Link
+        updateVolumePercentLabel()
+        binding.btnVolUp.setOnClickListener {
+            resetHudAutoHide()
+            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+            updateVolumePercentLabel()
+        }
+
+        binding.btnVolDown.setOnClickListener {
+            resetHudAutoHide()
+            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
+            updateVolumePercentLabel()
+        }
+
+        binding.btnStop.setOnClickListener {
+            resetHudAutoHide()
+            val exo = player ?: return@setOnClickListener
+            isManuallyStopped = true
+            if (streamRecorder.isRecording) {
+                streamRecorder.stop()
+                updateRecordButtonUi(false)
+            }
+            exo.stop()
+            exo.clearMediaItems()
+            binding.progressBuffering.visibility = View.GONE
+            if (channels.getOrNull(currentIndex)?.isRadio == true) {
+                binding.radioBeatVisualizer.setPlayingState(false)
+                binding.tvRadioLivePill.text = "⏹ پخش متوقف شد"
+            }
+            updatePlayPauseIcon()
+            showQuickToast("⏹ پخش متوقف شد")
+        }
+
+        binding.btnShareChannel.setOnClickListener {
+            resetHudAutoHide()
+            val ch = channels.getOrNull(currentIndex) ?: return@setOnClickListener
+            val kind = ch.mediaSection
+            val deepLink = "parsiptv://channel/$kind/${ch.number}"
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("PARS IPTV", deepLink))
+            val shareText = "پخش زنده «${ch.name}» در اپلیکیشن PARS IPTV:\n$deepLink"
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "PARS IPTV — ${ch.name}")
+                putExtra(Intent.EXTRA_TEXT, shareText)
+            }
+            showQuickToast("لینک اختصاصی شبکه کپی شد")
+            startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری لینک اختصاصی شبکه"))
         }
 
         binding.btnSeekBack.setOnClickListener {
@@ -275,12 +334,21 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateVolumePercentLabel() {
+        val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val pct = (cur * 100) / max
+        binding.tvVolPercent.text = "${toPersianDigits(pct.toString())}٪"
+    }
+
     private fun setHudVisible(visible: Boolean) {
         if (isInPictureInPictureMode) return
         isHudVisible = visible
         val state = if (visible) View.VISIBLE else View.GONE
         binding.topOverlayBar.visibility = state
         binding.bottomControlDeck.visibility = state
+        val isRadio = channels.getOrNull(currentIndex)?.isRadio == true
+        binding.sidePlayerDock.visibility = if (visible || isRadio) View.VISIBLE else View.GONE
         if (visible) {
             resetHudAutoHide()
         } else {
@@ -385,6 +453,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun playChannelAt(index: Int) {
+        isManuallyStopped = false
         if (streamRecorder.isRecording) {
             streamRecorder.stop()
         }
@@ -941,6 +1010,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (isInPictureInPictureMode) {
             binding.topOverlayBar.visibility = View.GONE
+            binding.sidePlayerDock.visibility = View.GONE
             binding.bottomControlDeck.visibility = View.GONE
         } else {
             setHudVisible(true)

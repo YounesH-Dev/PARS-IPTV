@@ -117,7 +117,7 @@
             android:layout_marginTop="4dp"
             android:layout_marginBottom="22dp"
             android:gravity="center"
-            android:text="تلویزیون و رادیو با دسته‌بندی موضوعی مجزا"
+            android:text="تلویزیون، رادیو و بخش IRIB با دسته‌بندی موضوعی مجزا"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
@@ -245,9 +245,72 @@
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <!-- IRIB Big Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardHomeIrib"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:clickable="true"
+            android:focusable="true"
+            app:cardBackgroundColor="@color/surface_card"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="3dp"
+            app:strokeColor="@color/accent_primary"
+            app:strokeWidth="1.5dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="16dp"
+                    android:text="🏛"
+                    android:textSize="40sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/arad"
+                        android:text="تلویزیون IRIB حکومت ملایان"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvHomeIribSub"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="۲۵ شبکه در ۵ دسته موضوعی"
+                        android:textColor="@color/accent_primary"
+                        android:textSize="12.5sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="سراسری • خبر • فیلم و سریال • ورزش • کودک"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 
-    <!-- CONTENT BROWSER (Shown after choosing TV or Radio) -->
+    <!-- CONTENT BROWSER (Shown after choosing TV, Radio, or IRIB) -->
     <LinearLayout
         android:id="@+id/sectionBrowserContainer"
         android:layout_width="match_parent"
@@ -270,22 +333,36 @@
                 style="@style/ParsIptv.PlayerActionButton"
                 android:layout_width="0dp"
                 android:layout_height="40dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:fontFamily="@font/arad"
+                android:paddingHorizontal="4dp"
                 android:text="📺 تلویزیون"
-                android:textSize="12.5sp" />
+                android:textSize="11sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnModeRadio"
                 style="@style/ParsIptv.PlayerActionButton"
                 android:layout_width="0dp"
                 android:layout_height="40dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:fontFamily="@font/arad"
+                android:paddingHorizontal="4dp"
                 android:text="📻 رادیو"
-                android:textSize="12.5sp" />
+                android:textSize="11sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnModeIrib"
+                style="@style/ParsIptv.PlayerActionButton"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:fontFamily="@font/arad"
+                android:paddingHorizontal="4dp"
+                android:text="🏛 IRIB"
+                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/tvChannelCount"

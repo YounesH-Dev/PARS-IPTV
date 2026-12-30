@@ -17,10 +17,16 @@ import com.parsiptv.app.databinding.ActivityLoginBinding
 class LoginActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityLoginBinding
+    private var pendingDeepLink: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AuthManager.applySavedTheme(this)
         super.onCreate(savedInstanceState)
+
+        val incomingUri = intent?.data
+        if (incomingUri?.scheme.equals("parsiptv", ignoreCase = true)) {
+            pendingDeepLink = incomingUri.toString()
+        }
 
         // If user previously chose "Remember me", skip lock screen directly
         if (AuthManager.tryRestoreSession(this) != null) {
@@ -110,7 +116,11 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun openMain() {
-        startActivity(Intent(this, MainActivity::class.java))
+        val next = Intent(this, MainActivity::class.java)
+        if (!pendingDeepLink.isNullOrBlank()) {
+            next.putExtra(MainActivity.EXTRA_DEEP_LINK, pendingDeepLink)
+        }
+        startActivity(next)
         finish()
     }
 }

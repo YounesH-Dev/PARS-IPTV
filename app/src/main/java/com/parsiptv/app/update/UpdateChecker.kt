@@ -25,9 +25,9 @@ object UpdateChecker {
     fun getCurrentVersionName(context: Context): String {
         return try {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            info.versionName ?: "3.4.0"
+            info.versionName ?: "4.0.0"
         } catch (_: Exception) {
-            "3.4.0"
+            "4.0.0"
         }
     }
 
@@ -86,7 +86,7 @@ object UpdateChecker {
         try {
             val req = Request.Builder()
                 .url(url)
-                .header("User-Agent", "PARS-IPTV-Android-Updater/3.4")
+                .header("User-Agent", "PARS-IPTV-Android-Updater/4.0")
                 .build()
 
             ParsIptvApp.sharedOkHttpClient.newCall(req).execute().use { resp ->

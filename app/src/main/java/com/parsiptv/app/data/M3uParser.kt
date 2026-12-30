@@ -22,6 +22,7 @@ object M3uParser {
         var pendingExtInf: String? = null
         var tvIndex = 1
         var radioIndex = 1
+        var iribIndex = 1
 
         for (line in lines) {
             if (line.isEmpty()) continue
@@ -47,8 +48,13 @@ object M3uParser {
                     val mediaType = attrs["media-type"].orEmpty()
                     val isRadio = mediaType.equals("radio", ignoreCase = true) ||
                         group.equals("رادیو", ignoreCase = true)
+                    val isIrib = !isRadio && mediaType.equals("irib", ignoreCase = true)
 
-                    val num = if (isRadio) radioIndex++ else tvIndex++
+                    val num = when {
+                        isRadio -> radioIndex++
+                        isIrib -> iribIndex++
+                        else -> tvIndex++
+                    }
                     val channelName = titleAfterComma.ifEmpty {
                         attrs["tvg-name"].orEmpty().ifEmpty { if (isRadio) "رادیو $num" else "شبکه $num" }
                     }
@@ -61,7 +67,8 @@ object M3uParser {
                             logoUrl = attrs["tvg-logo"].orEmpty(),
                             group = group,
                             streamUrl = line,
-                            isRadio = isRadio
+                            isRadio = isRadio,
+                            isIrib = isIrib
                         )
                     )
                     pendingExtInf = null
