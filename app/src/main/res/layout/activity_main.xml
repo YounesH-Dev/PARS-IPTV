@@ -56,7 +56,7 @@
             android:textSize="13sp"
             android:visibility="gone" />
 
-        <!-- Admin-Only Update Button -->
+        <!-- Update Button (source URL hidden from non-admins) -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAdminUpdate"
             style="@style/ParsIptv.PlayerActionButton"
@@ -66,7 +66,7 @@
             android:paddingHorizontal="8dp"
             android:text="🔄"
             android:textSize="13sp"
-            android:visibility="gone" />
+            android:visibility="visible" />
 
         <!-- Day / Night Theme Toggle -->
         <com.google.android.material.button.MaterialButton

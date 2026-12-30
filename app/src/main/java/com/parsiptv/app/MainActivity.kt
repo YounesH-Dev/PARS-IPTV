@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -72,8 +73,9 @@ class MainActivity : AppCompatActivity() {
     private fun setupHeader(displayName: String, isAdmin: Boolean) {
         binding.tvUserGreeting.text = if (isAdmin) "👑 مدیر سیستم • نسخه ۳.۱" else "👤 $displayName • نسخه ۳.۱"
 
-        // Update & User Management buttons are strictly visible ONLY to Admin
-        binding.btnAdminUpdate.visibility = if (isAdmin) View.VISIBLE else View.GONE
+        // Update button is visible to ALL users (source URL hidden from non-admins);
+        // User Management button is strictly visible ONLY to Admin
+        binding.btnAdminUpdate.visibility = View.VISIBLE
         binding.btnAdminUsers.visibility = if (isAdmin) View.VISIBLE else View.GONE
 
         val isLight = AuthManager.isLightTheme(this)
@@ -95,8 +97,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnAdminUpdate.setOnClickListener {
-            if (!AuthManager.isCurrentUserAdmin()) return@setOnClickListener
-            showAdminUpdateDialog()
+            showUpdateDialog()
         }
 
         binding.btnAdminUsers.setOnClickListener {
@@ -265,24 +266,60 @@ class MainActivity : AppCompatActivity() {
         binding.tvEmptyState.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    private fun showAdminUpdateDialog() {
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("🔄 به‌روزرسانی PARS IPTV (ویژه مدیر)")
-            .setMessage("در حال بررسی آخرین نسخه در گیت‌هاب...")
+    private fun showUpdateDialog() {
+        val isAdmin = AuthManager.isCurrentUserAdmin()
+        val builder = AlertDialog.Builder(this)
+            .setTitle("🔄 به‌روزرسانی PARS IPTV")
+            .setMessage("در حال اتصال به سرور و بررسی آخرین نسخه...")
+            .setPositiveButton("⬇ دانلود و نصب نسخه جدید", null)
             .setNegativeButton("بستن", null)
-            .setNeutralButton("صفحه گیت‌هاب") { _, _ ->
+
+        // Update source URL is strictly visible ONLY to Admin
+        if (isAdmin) {
+            builder.setNeutralButton("منبع به‌روزرسانی (مدیر)") { _, _ ->
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.RELEASES_PAGE_URL)))
             }
-            .create()
+        }
+
+        val dialog = builder.create()
         dialog.show()
+
+        val btnDownload = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        btnDownload.visibility = View.GONE
 
         lifecycleScope.launch {
             val res = UpdateChecker.checkForUpdates(this@MainActivity)
             if (!dialog.isShowing) return@launch
             dialog.setMessage("نسخه فعلی: ${res.currentVersion}\n\n${res.message}")
-            if (res.hasUpdate && !res.apkDownloadUrl.isNullOrBlank()) {
-                dialog.setButton(AlertDialog.BUTTON_POSITIVE, "⬇ دانلود نسخه جدید") { _, _ ->
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(res.apkDownloadUrl)))
+            val apkUrl = res.apkDownloadUrl
+            if (res.hasUpdate && !apkUrl.isNullOrBlank()) {
+                btnDownload.visibility = View.VISIBLE
+                btnDownload.setOnClickListener {
+                    btnDownload.isEnabled = false
+                    dialog.setMessage("در حال دانلود نسخه جدید: ۰٪")
+                    lifecycleScope.launch {
+                        val apkFile = UpdateChecker.downloadApk(this@MainActivity, apkUrl) { pct ->
+                            if (dialog.isShowing) {
+                                dialog.setMessage("در حال دانلود نسخه جدید: ${toPersianDigits(pct.toString())}٪")
+                            }
+                        }
+                        if (apkFile != null && apkFile.exists()) {
+                            dialog.dismiss()
+                            val uri = FileProvider.getUriForFile(
+                                this@MainActivity,
+                                "${packageName}.fileprovider",
+                                apkFile
+                            )
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(installIntent)
+                        } else if (dialog.isShowing) {
+                            dialog.setMessage("خطا در دانلود نسخه جدید. لطفاً اتصال اینترنت را بررسی کنید.")
+                            btnDownload.isEnabled = true
+                        }
+                    }
                 }
             }
         }
