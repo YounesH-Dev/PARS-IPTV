@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PARS IPTV</string>
+    <string name="search_hint">جستجوی شبکه...</string>
+    <string name="empty_channels">شبکه‌ای با این جستجو پیدا نشد</string>
+    <string name="live_badge">زنده</string>
+    <string name="retry">تلاش مجدد</string>
+    <string name="prev_channel">قبلی</string>
+    <string name="next_channel">بعدی</string>
+    <string name="aspect_fit">متناسب</string>
+    <string name="fullscreen">چرخش</string>
+    <string name="pip_mode">PiP</string>
+    <string name="audio_boost">تقویت صدا</string>
+    <string name="epg_button">جدول پخش</string>
+</resources>
