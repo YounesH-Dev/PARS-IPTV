@@ -3,8 +3,14 @@ package com.parsiptv.app
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
 import android.media.AudioManager
+import android.os.Build
+import android.provider.Settings
+import android.view.KeyEvent
 
 import android.app.PictureInPictureParams
 import android.content.ContentValues
@@ -95,6 +101,25 @@ class PlayerActivity : AppCompatActivity() {
     private var isHudVisible: Boolean = true
     private var isManuallyStopped: Boolean = false
     private lateinit var audioManager: AudioManager
+    private var isUserDraggingVolume = false
+    private var isVolumeReceiverRegistered = false
+
+    private val volumeBroadcastReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (!isUserDraggingVolume) {
+                updateVolumePercentLabel()
+            }
+        }
+    }
+
+    private val volumeContentObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            super.onChange(selfChange)
+            if (!isUserDraggingVolume) {
+                updateVolumePercentLabel()
+            }
+        }
+    }
     private var manualQualityLabel: String? = null
 
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -123,6 +148,7 @@ class PlayerActivity : AppCompatActivity() {
         audioBoostManager = AudioBoostManager(this)
         streamRecorder = HlsStreamRecorder(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        volumeControlStream = AudioManager.STREAM_MUSIC
 
         val all = M3uParser.loadChannels(this)
         val section = intent.getStringExtra(EXTRA_SECTION)
@@ -227,34 +253,39 @@ class PlayerActivity : AppCompatActivity() {
             updatePlayPauseIcon()
         }
 
-        // Middle-side quick controls: Volume slider + +/-, Stop, Exclusive Share Link
+        // Middle-side quick controls: Volume slider + +/- synced live with device STREAM_MUSIC
         binding.seekVolume.max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         updateVolumePercentLabel()
         binding.seekVolume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
                     resetHudAutoHide()
-                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, progress, 0)
+                    val minVol = getMinMusicVolume()
+                    val target = progress.coerceAtLeast(minVol)
+                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
                     updateVolumePercentLabel(updateSlider = false)
                 }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isUserDraggingVolume = true
                 resetHudAutoHide()
             }
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                isUserDraggingVolume = false
                 resetHudAutoHide()
+                updateVolumePercentLabel(updateSlider = true)
             }
         })
 
         binding.btnVolUp.setOnClickListener {
             resetHudAutoHide()
-            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
             updateVolumePercentLabel()
         }
 
         binding.btnVolDown.setOnClickListener {
             resetHudAutoHide()
-            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
+            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
             updateVolumePercentLabel()
         }
 
@@ -368,7 +399,6 @@ class PlayerActivity : AppCompatActivity() {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             }
         }
-        binding.btnFullscreen.setOnClickListener { toggleScreenOrientation() }
         binding.btnCenterRotate.setOnClickListener { toggleScreenOrientation() }
 
         binding.btnPip.setOnClickListener {
@@ -380,22 +410,29 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    private fun getMinMusicVolume(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            audioManager.getStreamMinVolume(AudioManager.STREAM_MUSIC)
+        } else {
+            0
+        }
+
     private fun updateVolumePercentLabel(updateSlider: Boolean = true) {
         val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val pct = (cur * 100) / max
+        val min = getMinMusicVolume()
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(min + 1)
+        val pct = (((cur - min).coerceAtLeast(0) * 100) / (max - min)).coerceIn(0, 100)
         binding.tvVolPercent.text = "${toPersianDigits(pct.toString())}٪"
         if (updateSlider) {
             if (binding.seekVolume.max != max) binding.seekVolume.max = max
-            binding.seekVolume.progress = cur
+            binding.seekVolume.progress = cur.coerceIn(0, max)
         }
     }
 
     private fun updateCenterRotateVisibility() {
-        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val isRadio = channels.getOrNull(currentIndex)?.isRadio == true
         binding.btnCenterRotate.visibility =
-            if (isHudVisible && !isLandscape && !isRadio && !isInPictureInPictureMode) View.VISIBLE else View.GONE
+            if (isHudVisible && !isRadio && !isInPictureInPictureMode) View.VISIBLE else View.GONE
     }
 
     private fun setHudVisible(visible: Boolean) {
@@ -1081,11 +1118,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onConfigurationChanged(newConfig)
         val isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
         updateImmersiveMode(isLandscape)
-        if (isLandscape) {
-            binding.btnCenterRotate.visibility = View.GONE
-        } else {
-            updateCenterRotateVisibility()
-        }
+        updateCenterRotateVisibility()
     }
 
     private fun updateImmersiveMode(immersive: Boolean) {
@@ -1099,8 +1132,52 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (!isVolumeReceiverRegistered) {
+            val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+            ContextCompat.registerReceiver(
+                this,
+                volumeBroadcastReceiver,
+                filter,
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            contentResolver.registerContentObserver(
+                Settings.System.CONTENT_URI,
+                true,
+                volumeContentObserver
+            )
+            isVolumeReceiverRegistered = true
+        }
+        updateVolumePercentLabel()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateVolumePercentLabel()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            val dir = if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+                AudioManager.ADJUST_RAISE
+            } else {
+                AudioManager.ADJUST_LOWER
+            }
+            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI)
+            updateVolumePercentLabel()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onStop() {
         super.onStop()
+        if (isVolumeReceiverRegistered) {
+            try { unregisterReceiver(volumeBroadcastReceiver) } catch (_: Exception) {}
+            try { contentResolver.unregisterContentObserver(volumeContentObserver) } catch (_: Exception) {}
+            isVolumeReceiverRegistered = false
+        }
         if (!isInPictureInPictureMode) {
             player?.pause()
         }

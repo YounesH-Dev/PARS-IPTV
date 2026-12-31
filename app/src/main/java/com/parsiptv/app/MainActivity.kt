@@ -126,7 +126,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupHeader(displayName: String, isAdmin: Boolean) {
-        binding.tvUserGreeting.text = if (isAdmin) "👑 مدیر سیستم • نسخه ۶.۰" else "👤 $displayName • نسخه ۶.۰"
+        binding.tvUserGreeting.text = if (isAdmin) "👑 مدیر سیستم • نسخه ۶.۰.۲" else "👤 $displayName • نسخه ۶.۰.۲"
 
         // Update button is visible to ALL users (source URL hidden from non-admins);
         // User Management button is strictly visible ONLY to Admin
