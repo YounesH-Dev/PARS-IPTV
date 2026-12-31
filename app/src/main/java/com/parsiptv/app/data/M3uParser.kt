@@ -72,7 +72,8 @@ object M3uParser {
                             group = group,
                             streamUrl = line,
                             isRadio = isRadio,
-                            isIrib = isIrib
+                            isIrib = isIrib,
+                            iransedaCh = attrs["iranseda-ch"].orEmpty()
                         )
                     )
                     pendingExtInf = null

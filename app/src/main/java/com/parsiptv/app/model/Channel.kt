@@ -8,7 +8,8 @@ data class Channel(
     val group: String,
     val streamUrl: String,
     val isRadio: Boolean = false,
-    val isIrib: Boolean = false
+    val isIrib: Boolean = false,
+    val iransedaCh: String = ""
 ) {
     val mediaSection: String
         get() = when {

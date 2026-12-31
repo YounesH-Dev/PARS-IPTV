@@ -61,6 +61,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.parsiptv.app.audio.AudioBoostManager
+import com.parsiptv.app.data.IransedaResolver
 import com.parsiptv.app.data.M3uParser
 import com.parsiptv.app.databinding.ActivityPlayerBinding
 import com.parsiptv.app.epg.ChannelEpg
@@ -98,6 +99,9 @@ class PlayerActivity : AppCompatActivity() {
     private var resizeModeIndex: Int = 0
     private var currentChannelEpg: ChannelEpg? = null
     private var epgJob: Job? = null
+    private var resolveJob: Job? = null
+    private var activeFallbackUrls: List<String> = emptyList()
+    private var activeFallbackIndex: Int = 0
     private var isHudVisible: Boolean = true
     private var isManuallyStopped: Boolean = false
     private lateinit var audioManager: AudioManager
@@ -520,6 +524,15 @@ class PlayerActivity : AppCompatActivity() {
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
+                        val cur = channels.getOrNull(currentIndex)
+                        if (cur != null && activeFallbackIndex + 1 < activeFallbackUrls.size) {
+                            activeFallbackIndex++
+                            val nextUrl = activeFallbackUrls[activeFallbackIndex]
+                            binding.errorContainer.visibility = View.GONE
+                            binding.progressBuffering.visibility = View.VISIBLE
+                            startStreamPlayback(cur, nextUrl)
+                            return
+                        }
                         binding.progressBuffering.visibility = View.GONE
                         binding.errorContainer.visibility = View.VISIBLE
                         binding.tvErrorMessage.text =
@@ -600,11 +613,40 @@ class PlayerActivity : AppCompatActivity() {
 
         loadEpgForCurrentChannel(channel, forceRefresh = false)
 
-        val dataSourceFactory = OkHttpDataSource.Factory(ParsIptvApp.sharedOkHttpClient)
-        val mediaItem = MediaItem.fromUri(Uri.parse(channel.streamUrl))
-        val mediaSource = if (channel.streamUrl.contains(".m3u8", ignoreCase = true)) {
+        resolveJob?.cancel()
+        activeFallbackUrls = emptyList()
+        activeFallbackIndex = 0
+        setHudVisible(true)
+
+        if (channel.isRadio && channel.isIrib && channel.iransedaCh.isNotBlank()) {
+            val targetIdx = currentIndex
+            resolveJob = lifecycleScope.launch {
+                val candidates = withContext(Dispatchers.IO) {
+                    IransedaResolver.resolveStreamCandidates(channel)
+                }
+                if (currentIndex != targetIdx || isFinishing || isDestroyed) return@launch
+                activeFallbackUrls = candidates.ifEmpty { listOf(channel.streamUrl) }
+                activeFallbackIndex = 0
+                startStreamPlayback(channel, activeFallbackUrls[0])
+            }
+        } else {
+            startStreamPlayback(channel, channel.streamUrl)
+        }
+    }
+
+    private fun startStreamPlayback(channel: Channel, streamUrl: String) {
+        val headers = if (streamUrl.contains("iranseda.ir", ignoreCase = true)) {
+            mapOf("Referer" to "https://radio.iranseda.ir/")
+        } else {
+            emptyMap()
+        }
+        val dataSourceFactory = OkHttpDataSource.Factory(ParsIptvApp.sharedOkHttpClient).apply {
+            if (headers.isNotEmpty()) setDefaultRequestProperties(headers)
+        }
+        val mediaItem = MediaItem.fromUri(Uri.parse(streamUrl))
+        val mediaSource = if (streamUrl.contains(".m3u8", ignoreCase = true)) {
             HlsMediaSource.Factory(dataSourceFactory)
-                .setAllowChunklessPreparation(true)
+                .setAllowChunklessPreparation(!channel.isRadio)
                 .createMediaSource(mediaItem)
         } else {
             DefaultMediaSourceFactory(dataSourceFactory).createMediaSource(mediaItem)
@@ -621,7 +663,6 @@ class PlayerActivity : AppCompatActivity() {
             prepare()
             playWhenReady = true
         }
-        setHudVisible(true)
     }
 
     // --- Screenshot from live video surface (TextureView) ---
