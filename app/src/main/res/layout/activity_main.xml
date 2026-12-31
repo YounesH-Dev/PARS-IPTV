@@ -308,7 +308,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="سراسری • استانی • خبر • فیلم و سریال • ورزش • کودک"
+                            android:text="پخش مستقیم سراسری • خبر • فیلم و سریال • ورزش • کودک"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -362,7 +362,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
-                            android:text="۴۹ ایستگاه در ۲ دسته موضوعی"
+                            android:text="۱۸ ایستگاه سراسری"
                             android:textColor="@color/accent_primary"
                             android:textSize="12sp" />
 
@@ -370,7 +370,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="سراسری • استانی"
+                            android:text="پخش مستقیم سراسری"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
