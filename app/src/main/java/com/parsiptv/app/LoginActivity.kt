@@ -1,6 +1,7 @@
 package com.parsiptv.app
 
 import android.content.Intent
+import android.net.Uri
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
@@ -23,10 +24,7 @@ class LoginActivity : AppCompatActivity() {
         AuthManager.applySavedTheme(this)
         super.onCreate(savedInstanceState)
 
-        val incomingUri = intent?.data
-        if (incomingUri?.scheme.equals("parsiptv", ignoreCase = true)) {
-            pendingDeepLink = incomingUri.toString()
-        }
+        extractSupportedDeepLink(intent?.data)?.let { pendingDeepLink = it }
 
         // If user previously chose "Remember me", skip lock screen directly
         if (AuthManager.tryRestoreSession(this) != null) {
@@ -113,6 +111,30 @@ class LoginActivity : AppCompatActivity() {
                 binding.tvLoginError.visibility = View.VISIBLE
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractSupportedDeepLink(intent.data)?.let { link ->
+            pendingDeepLink = link
+            if (AuthManager.currentSession != null || AuthManager.tryRestoreSession(this) != null) {
+                openMain()
+            }
+        }
+    }
+
+    private fun extractSupportedDeepLink(uri: Uri?): String? {
+        if (uri == null) return null
+        val scheme = uri.scheme?.lowercase() ?: return null
+        if (scheme == "parsiptv") return uri.toString()
+        if ((scheme == "https" || scheme == "http") &&
+            uri.host.equals("younesh-dev.github.io", ignoreCase = true) &&
+            (uri.path?.startsWith("/PARS-IPTV/open", ignoreCase = true) == true)
+        ) {
+            return uri.toString()
+        }
+        return null
     }
 
     private fun openMain() {

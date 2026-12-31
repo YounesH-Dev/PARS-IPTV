@@ -147,6 +147,24 @@ class PlayerActivity : AppCompatActivity() {
         playChannelAt(currentIndex)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val all = M3uParser.loadChannels(this)
+        val section = intent.getStringExtra(EXTRA_SECTION)
+            ?: if (intent.getBooleanExtra(EXTRA_IS_RADIO, false)) "radio" else "tv"
+        val nextPool = all.filter { it.mediaSection == section }.ifEmpty { all }
+        if (nextPool.isEmpty()) return
+        channels = nextPool
+        val targetNumber = intent.getIntExtra(EXTRA_CHANNEL_NUMBER, -1)
+        val nextIdx = if (targetNumber > 0) {
+            channels.indexOfFirst { it.number == targetNumber }.takeIf { it >= 0 } ?: 0
+        } else {
+            intent.getIntExtra(EXTRA_CHANNEL_INDEX, 0).coerceIn(0, channels.lastIndex)
+        }
+        playChannelAt(nextIdx)
+    }
+
     private fun setupInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.topOverlayBar) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -263,7 +281,7 @@ class PlayerActivity : AppCompatActivity() {
             resetHudAutoHide()
             val ch = channels.getOrNull(currentIndex) ?: return@setOnClickListener
             val kind = ch.mediaSection
-            val deepLink = "parsiptv://channel/$kind/${ch.number}"
+            val deepLink = "https://younesh-dev.github.io/PARS-IPTV/open/?s=$kind&n=${ch.number}"
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("PARS IPTV", deepLink))
             val shareText = "پخش زنده «${ch.name}» در اپلیکیشن PARS IPTV:\n$deepLink"

@@ -18,6 +18,7 @@
         <activity
             android:name=".LoginActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize|stateHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -29,11 +30,21 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="parsiptv" android:host="channel" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="younesh-dev.github.io"
+                    android:pathPrefix="/PARS-IPTV/open" />
+            </intent-filter>
         </activity>
 
         <activity
             android:name=".MainActivity"
             android:exported="false"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
         <activity

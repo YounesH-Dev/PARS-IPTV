@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK (v5.0.1)
+    name: Build Android APK (v6.0.0)
     runs-on: ubuntu-latest
 
     steps:
@@ -24,7 +24,7 @@ jobs:
         id: ver
         run: |
           V=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n 1)
-          if [ -z "$V" ]; then V="5.0.1"; fi
+          if [ -z "$V" ]; then V="6.0.0"; fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
 

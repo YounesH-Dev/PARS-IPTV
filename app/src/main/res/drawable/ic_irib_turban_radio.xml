@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+
+    <!-- Radio Antenna -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M48,26 L58,10" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M58,7 A3,3 0 1,0 58,13 A3,3 0 1,0 58,7 Z" />
+
+    <!-- Turban (عمامه) sitting on top of Radio -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="1.8"
+        android:pathData="M15,23 C13,12 20,4 31,4 C42,4 49,12 47,23 C44,27 18,27 15,23 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="2.2"
+        android:pathData="M17,18 C25,11 37,11 45,18" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="1.8"
+        android:pathData="M20,12 C27,8 35,8 42,12" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E2E8F0"
+        android:strokeWidth="1.5"
+        android:pathData="M28,5 C30,11 32,17 31,23" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="1.6"
+        android:pathData="M16,23 C24,20.5 38,20.5 46,23" />
+
+    <!-- Radio Body -->
+    <path
+        android:fillColor="#1E293B"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.4"
+        android:pathData="M15,26 L49,26 A7,7 0 0,1 56,33 L56,50 A7,7 0 0,1 49,57 L15,57 A7,7 0 0,1 8,50 L8,33 A7,7 0 0,1 15,26 Z" />
+
+    <!-- Speaker Grille -->
+    <path
+        android:fillColor="#0F172A"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="1.6"
+        android:pathData="M22.5,32 A9.5,9.5 0 1,0 22.5,51 A9.5,9.5 0 1,0 22.5,32 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:fillAlpha="0.45"
+        android:pathData="M22.5,38 A3.5,3.5 0 1,0 22.5,45 A3.5,3.5 0 1,0 22.5,38 Z" />
+
+    <!-- Frequency Dial & Red Needle -->
+    <path
+        android:fillColor="#0F172A"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="1.2"
+        android:pathData="M38,32 L49,32 A2,2 0 0,1 51,34 L51,37 A2,2 0 0,1 49,39 L38,39 A2,2 0 0,1 36,37 L36,34 A2,2 0 0,1 38,32 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#EF4444"
+        android:strokeWidth="1.6"
+        android:pathData="M42,32 L42,39" />
+
+    <!-- Tuning Knob -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M43.5,43 A4.5,4.5 0 1,0 43.5,52 A4.5,4.5 0 1,0 43.5,43 Z" />
+</vector>

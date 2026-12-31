@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>باز کردن شبکه در PARS IPTV</title>
+  <style>
+    body { margin:0; font-family: Tahoma, sans-serif; background:#070B14; color:#F8FAFC; display:flex; align-items:center; justify-content:center; min-height:100vh; text-align:center; padding:24px; }
+    .card { background:#111827; border:1px solid #1E293B; border-radius:20px; padding:28px 24px; max-width:420px; width:100%; box-shadow:0 12px 36px rgba(0,0,0,.45); }
+    h1 { font-size:20px; margin:0 0 10px; color:#38BDF8; }
+    p { font-size:14px; color:#94A3B8; margin:0 0 20px; line-height:1.7; }
+    .btn { display:inline-block; background:#0EA5E9; color:#fff; text-decoration:none; padding:12px 24px; border-radius:12px; font-weight:bold; font-size:15px; }
+    .sub { display:block; margin-top:14px; font-size:12px; color:#64748B; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>PARS IPTV — Parsi Media Tech</h1>
+    <p>در حال باز کردن شبکه مستقیم در اپلیکیشن PARS IPTV...</p>
+    <a id="openBtn" class="btn" href="parsiptv://channel/tv/1">باز کردن در برنامه</a>
+    <span class="sub">اگر برنامه به‌صورت خودکار باز نشد، دکمه بالا را بزنید.</span>
+  </div>
+  <script>
+    (function () {
+      var p = new URLSearchParams(window.location.search);
+      var s = (p.get("s") || "tv").replace(/[^a-zA-Z0-9_]/g, "");
+      var n = (p.get("n") || "1").replace(/[^0-9]/g, "") || "1";
+      var deep = "parsiptv://channel/" + s + "/" + n;
+      var intent = "intent://channel/" + s + "/" + n + "#Intent;scheme=parsiptv;package=com.parsiptv.app;end";
+      var isAndroid = /Android/i.test(navigator.userAgent);
+      var btn = document.getElementById("openBtn");
+      btn.href = isAndroid ? intent : deep;
+      window.location.replace(isAndroid ? intent : deep);
+    })();
+  </script>
+</body>
+</html>

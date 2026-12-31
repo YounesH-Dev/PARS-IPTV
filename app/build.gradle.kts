@@ -11,8 +11,8 @@ android {
         applicationId = "com.parsiptv.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 13
-        versionName = "5.0.1"
+        versionCode = 14
+        versionName = "6.0.0"
     }
 
     signingConfigs {

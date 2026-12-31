@@ -12,6 +12,7 @@ data class Channel(
 ) {
     val mediaSection: String
         get() = when {
+            isRadio && isIrib -> "irib_radio"
             isRadio -> "radio"
             isIrib -> "irib"
             else -> "tv"

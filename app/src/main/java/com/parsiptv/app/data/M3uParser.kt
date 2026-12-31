@@ -23,6 +23,7 @@ object M3uParser {
         var tvIndex = 1
         var radioIndex = 1
         var iribIndex = 1
+        var iribRadioIndex = 1
 
         for (line in lines) {
             if (line.isEmpty()) continue
@@ -46,11 +47,14 @@ object M3uParser {
 
                     val group = attrs["group-title"].orEmpty().ifEmpty { "سایر" }
                     val mediaType = attrs["media-type"].orEmpty()
-                    val isRadio = mediaType.equals("radio", ignoreCase = true) ||
+                    val isIribRadio = mediaType.equals("irib_radio", ignoreCase = true)
+                    val isRadio = isIribRadio ||
+                        mediaType.equals("radio", ignoreCase = true) ||
                         group.equals("رادیو", ignoreCase = true)
-                    val isIrib = !isRadio && mediaType.equals("irib", ignoreCase = true)
+                    val isIrib = isIribRadio || (!isRadio && mediaType.equals("irib", ignoreCase = true))
 
                     val num = when {
+                        isIribRadio -> iribRadioIndex++
                         isRadio -> radioIndex++
                         isIrib -> iribIndex++
                         else -> tvIndex++
