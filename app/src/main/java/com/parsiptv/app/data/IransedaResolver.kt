@@ -26,7 +26,7 @@ object IransedaResolver {
         RegexOption.IGNORE_CASE
     )
     private val anyM3u8Regex = Regex(
-        """https?://[^"'\s<>\]+\.m3u8(?:\?[^"'\s<>\]*)?""",
+        """https?://[^"'\s<>]+\.m3u8(?:\?[^"'\s<>]*)?""",
         RegexOption.IGNORE_CASE
     )
 

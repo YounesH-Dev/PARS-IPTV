@@ -621,8 +621,12 @@ class PlayerActivity : AppCompatActivity() {
         if (channel.isRadio && channel.isIrib && channel.iransedaCh.isNotBlank()) {
             val targetIdx = currentIndex
             resolveJob = lifecycleScope.launch {
-                val candidates = withContext(Dispatchers.IO) {
-                    IransedaResolver.resolveStreamCandidates(channel)
+                val candidates = try {
+                    withContext(Dispatchers.IO) {
+                        IransedaResolver.resolveStreamCandidates(channel)
+                    }
+                } catch (_: Throwable) {
+                    emptyList()
                 }
                 if (currentIndex != targetIdx || isFinishing || isDestroyed) return@launch
                 activeFallbackUrls = candidates.ifEmpty { listOf(channel.streamUrl) }
