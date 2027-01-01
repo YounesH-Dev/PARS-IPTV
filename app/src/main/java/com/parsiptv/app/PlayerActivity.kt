@@ -650,7 +650,7 @@ class PlayerActivity : AppCompatActivity() {
         val mediaItem = MediaItem.fromUri(Uri.parse(streamUrl))
         val mediaSource = if (streamUrl.contains(".m3u8", ignoreCase = true)) {
             HlsMediaSource.Factory(dataSourceFactory)
-                .setAllowChunklessPreparation(!channel.isRadio)
+                .setAllowChunklessPreparation(false)
                 .createMediaSource(mediaItem)
         } else {
             DefaultMediaSourceFactory(dataSourceFactory).createMediaSource(mediaItem)
@@ -844,6 +844,9 @@ class PlayerActivity : AppCompatActivity() {
                 .buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
                 .build()
+            if (exo.isCurrentMediaItemLive) {
+                exo.seekToDefaultPosition()
+            }
             updateQualityButtonLabel()
             dialog.dismiss()
         }
@@ -865,6 +868,9 @@ class PlayerActivity : AppCompatActivity() {
                         .buildUpon()
                         .setOverrideForType(TrackSelectionOverride(opt.group.mediaTrackGroup, opt.trackIndex))
                         .build()
+                    if (exo.isCurrentMediaItemLive) {
+                        exo.seekToDefaultPosition()
+                    }
                     updateQualityButtonLabel()
                     dialog.dismiss()
                 }
